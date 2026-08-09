@@ -11,13 +11,16 @@ def gerar_resposta(
     memorias: list[dict],
     historico: list[dict],
 ) -> tuple[str, dict, dict]:
-    texto_memorias = texto_das_memorias(memorias)
+    texto_memorias = texto_das_memorias(memorias) if memorias else ""
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "system", "content": texto_memorias},
-        *historico,
-        {"role": "user", "content": pergunta},
     ]
+
+    if memorias:
+        messages.append({"role": "system", "content": texto_memorias})
+
+    messages.extend(historico)
+    messages.append({"role": "user", "content": pergunta})
     caracteres_historico = sum(
         len(mensagem["content"])
         for mensagem in historico
