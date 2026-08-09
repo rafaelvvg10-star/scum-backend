@@ -169,6 +169,27 @@ def texto_das_memorias(memorias: list[dict]) -> str:
     return "\n".join(linhas)
 
 
+def responder_memoria_direta(
+    pergunta: str,
+    memorias: list[dict],
+) -> str | None:
+    if len(memorias) != 1:
+        return None
+
+    pergunta_normalizada = normalizar(pergunta)
+
+    if not pergunta_normalizada.startswith(
+        ("qual", "quais", "quem", "onde", "quando")
+    ):
+        return None
+
+    memoria = memorias[0]
+    return (
+        f"Memória confirmada: {memoria['chave'].replace('_', ' ')}: "
+        f"{memoria['valor']}."
+    )
+
+
 def migrar_historico_legado() -> None:
     with conectar() as conn:
         inicio = conn.execute(

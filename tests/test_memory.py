@@ -7,6 +7,7 @@ from app.memory import (
     encontrar_memorias,
     extrair_fatos,
     listar_memorias,
+    responder_memoria_direta,
     salvar_fatos,
     selecionar_historico,
     tratar_comando_de_memoria,
@@ -122,6 +123,41 @@ class MemoryTests(unittest.TestCase):
         memorias = encontrar_memorias("Explique o que é uma API.")
 
         self.assertEqual(memorias, [])
+
+    def test_responde_memoria_direta(self):
+        memorias = [
+            {
+                "categoria": "preferencia",
+                "chave": "planeta_imaginario_favorito",
+                "valor": "Lumina",
+            }
+        ]
+
+        resposta = responder_memoria_direta(
+            "Qual é meu planeta imaginário favorito?",
+            memorias,
+        )
+
+        self.assertEqual(
+            resposta,
+            "Memória confirmada: planeta imaginario favorito: Lumina.",
+        )
+
+    def test_nao_responde_memoria_para_pergunta_aberta(self):
+        memorias = [
+            {
+                "categoria": "preferencia",
+                "chave": "planeta_imaginario_favorito",
+                "valor": "Lumina",
+            }
+        ]
+
+        resposta = responder_memoria_direta(
+            "Conte mais sobre meu planeta imaginário favorito.",
+            memorias,
+        )
+
+        self.assertIsNone(resposta)
 
     def test_seleciona_historico_relacionado(self):
         historico = [

@@ -11,6 +11,7 @@ from .memory import (
     extrair_fatos,
     listar_memorias,
     migrar_historico_legado,
+    responder_memoria_direta,
     salvar_conversa,
     salvar_fatos,
     selecionar_historico,
@@ -110,6 +111,38 @@ def conversar(pergunta: str) -> dict:
         salvar_fatos(fatos)
 
     memorias = encontrar_memorias(pergunta)
+    resposta_memoria = responder_memoria_direta(pergunta, memorias)
+
+    if resposta_memoria is not None:
+        salvar_conversa(pergunta, resposta_memoria)
+
+        return {
+            "pergunta": pergunta,
+            "resposta": resposta_memoria,
+            "memorias_usadas": len(memorias),
+            "memorias_salvas": len(fatos),
+            "desempenho": {
+                "tempo_total_ms": round(
+                    (time.perf_counter_ns() - inicio_requisicao) / 1_000_000,
+                    3,
+                ),
+                "ollama_total_ms": None,
+                "ollama_carregamento_ms": None,
+                "tokens_prompt": None,
+                "tokens_gerados": None,
+                "tempo_geracao_ms": None,
+                "tokens_por_segundo": None,
+            },
+            "contexto": {
+                "caracteres_sistema": 0,
+                "caracteres_memorias": 0,
+                "caracteres_historico": 0,
+                "mensagens_historico": 0,
+                "caracteres_pergunta": 0,
+                "caracteres_total_enviado": 0,
+            },
+        }
+
     historico_completo = buscar_historico(HISTORY_LIMIT)
     historico = selecionar_historico(pergunta, historico_completo)
 
