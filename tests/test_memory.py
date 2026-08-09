@@ -6,6 +6,7 @@ from app import database
 from app.memory import (
     encontrar_memorias,
     extrair_fatos,
+    limitar_historico_por_caracteres,
     listar_memorias,
     responder_memoria_direta,
     salvar_fatos,
@@ -185,6 +186,49 @@ class MemoryTests(unittest.TestCase):
         )
 
         self.assertEqual(resultado, historico[:2])
+
+    def test_limita_historico_priorizando_par_mais_recente(self):
+        par_mais_recente = [
+            {
+                "role": "user",
+                "content": "p" * 40,
+            },
+            {
+                "role": "assistant",
+                "content": "r" * 40,
+            },
+        ]
+        historico = [
+            {
+                "role": "user",
+                "content": "p" * 100,
+            },
+            {
+                "role": "assistant",
+                "content": "r" * 100,
+            },
+            *par_mais_recente,
+        ]
+
+        resultado = limitar_historico_por_caracteres(historico, 100)
+
+        self.assertEqual(resultado, par_mais_recente)
+
+    def test_nao_corta_par_de_historico(self):
+        historico = [
+            {
+                "role": "user",
+                "content": "p" * 60,
+            },
+            {
+                "role": "assistant",
+                "content": "r" * 60,
+            },
+        ]
+
+        resultado = limitar_historico_por_caracteres(historico, 100)
+
+        self.assertEqual(resultado, [])
 
     def test_ignora_historico_com_mesma_pergunta(self):
         historico = [

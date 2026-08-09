@@ -3,12 +3,13 @@ import time
 from fastapi import FastAPI, HTTPException
 
 from .assistant import gerar_resposta
-from .config import HISTORY_LIMIT, MODEL
+from .config import HISTORY_CONTEXT_CHAR_LIMIT, HISTORY_LIMIT, MODEL
 from .database import conectar, iniciar_banco
 from .memory import (
     buscar_historico,
     encontrar_memorias,
     extrair_fatos,
+    limitar_historico_por_caracteres,
     listar_memorias,
     migrar_historico_legado,
     responder_memoria_direta,
@@ -144,7 +145,14 @@ def conversar(pergunta: str) -> dict:
         }
 
     historico_completo = buscar_historico(HISTORY_LIMIT)
-    historico = selecionar_historico(pergunta, historico_completo)
+    historico_relacionado = selecionar_historico(
+        pergunta,
+        historico_completo,
+    )
+    historico = limitar_historico_por_caracteres(
+        historico_relacionado,
+        HISTORY_CONTEXT_CHAR_LIMIT,
+    )
 
     texto_resposta, desempenho, contexto = gerar_resposta(
         pergunta=pergunta,

@@ -245,6 +245,34 @@ def buscar_historico(limite: int) -> list[dict]:
     return mensagens
 
 
+def limitar_historico_por_caracteres(
+    historico: list[dict],
+    limite: int,
+) -> list[dict]:
+    if limite <= 0:
+        return []
+
+    pares_selecionados = []
+    caracteres_usados = 0
+
+    for indice in range(len(historico) - 2, -1, -2):
+        par = historico[indice:indice + 2]
+        custo = sum(len(mensagem["content"]) for mensagem in par)
+
+        if caracteres_usados + custo > limite:
+            break
+
+        pares_selecionados.append(par)
+        caracteres_usados += custo
+
+    resultado = []
+
+    for par in reversed(pares_selecionados):
+        resultado.extend(par)
+
+    return resultado
+
+
 def salvar_conversa(pergunta: str, resposta: str) -> None:
     with conectar() as conn:
         conn.execute(

@@ -1,6 +1,8 @@
 MODEL = "llama3.2:1b"
 DB_PATH = "memoria.db"
 HISTORY_LIMIT = 4
+# Limite de caracteres reservados ao histórico enviado ao modelo.
+HISTORY_CONTEXT_CHAR_LIMIT = 600
 # Limita a quantidade máxima de tokens gerados em cada resposta.
 MAX_OUTPUT_TOKENS = 80
 
