@@ -94,6 +94,14 @@ def conversar(pergunta: str) -> dict:
                 "tempo_geracao_ms": None,
                 "tokens_por_segundo": None,
             },
+            "contexto": {
+                "caracteres_sistema": 0,
+                "caracteres_memorias": 0,
+                "caracteres_historico": 0,
+                "mensagens_historico": 0,
+                "caracteres_pergunta": 0,
+                "caracteres_total_enviado": 0,
+            },
         }
 
     fatos = extrair_fatos(pergunta)
@@ -105,7 +113,7 @@ def conversar(pergunta: str) -> dict:
     historico_completo = buscar_historico(HISTORY_LIMIT)
     historico = selecionar_historico(pergunta, historico_completo)
 
-    texto_resposta, desempenho = gerar_resposta(
+    texto_resposta, desempenho, contexto = gerar_resposta(
         pergunta=pergunta,
         memorias=memorias,
         historico=historico,
@@ -123,4 +131,5 @@ def conversar(pergunta: str) -> dict:
         "memorias_usadas": len(memorias),
         "memorias_salvas": len(fatos),
         "desempenho": desempenho,
+        "contexto": contexto,
     }

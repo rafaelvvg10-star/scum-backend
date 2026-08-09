@@ -10,15 +10,35 @@ def gerar_resposta(
     pergunta: str,
     memorias: list[dict],
     historico: list[dict],
-) -> tuple[str, dict]:
+) -> tuple[str, dict, dict]:
+    texto_memorias = texto_das_memorias(memorias)
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": texto_memorias},
+        *historico,
+        {"role": "user", "content": pergunta},
+    ]
+    caracteres_historico = sum(
+        len(mensagem["content"])
+        for mensagem in historico
+    )
+    contexto = {
+        "caracteres_sistema": len(SYSTEM_PROMPT),
+        "caracteres_memorias": len(texto_memorias),
+        "caracteres_historico": caracteres_historico,
+        "mensagens_historico": len(historico),
+        "caracteres_pergunta": len(pergunta),
+        "caracteres_total_enviado": (
+            len(SYSTEM_PROMPT)
+            + len(texto_memorias)
+            + caracteres_historico
+            + len(pergunta)
+        ),
+    }
+
     resposta = ollama.chat(
         model=MODEL,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "system", "content": texto_das_memorias(memorias)},
-            *historico,
-            {"role": "user", "content": pergunta},
-        ],
+        messages=messages,
         options={
             "temperature": 0.2,
             "num_predict": MAX_OUTPUT_TOKENS,
@@ -45,7 +65,7 @@ def gerar_resposta(
         "tokens_por_segundo": tokens_por_segundo,
     }
 
-    return texto, desempenho
+    return texto, desempenho, contexto
 
 
 def _ler_inteiro_opcional(resposta: Any, campo: str) -> int | None:
