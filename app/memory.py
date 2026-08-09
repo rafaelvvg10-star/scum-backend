@@ -157,7 +157,9 @@ def texto_das_memorias(memorias: list[dict]) -> str:
     if not memorias:
         return "Nenhuma memória essencial foi registrada ainda."
 
-    linhas = ["Memórias confirmadas sobre Kunh:"]
+    linhas = [
+        "FATOS CONFIRMADOS: use-os como verdade e responda com eles quando forem relevantes:"
+    ]
 
     linhas.extend(
         f"- {memoria['chave'].replace('_', ' ')}: {memoria['valor']}"
