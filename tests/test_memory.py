@@ -127,7 +127,7 @@ class MemoryTests(unittest.TestCase):
         historico = [
             {
                 "role": "user",
-                "content": "Como funciona uma API?",
+                "content": "O que é uma API?",
             },
             {
                 "role": "assistant",
@@ -149,6 +149,25 @@ class MemoryTests(unittest.TestCase):
         )
 
         self.assertEqual(resultado, historico[:2])
+
+    def test_ignora_historico_com_mesma_pergunta(self):
+        historico = [
+            {
+                "role": "user",
+                "content": "vc ja fumou maconha?",
+            },
+            {
+                "role": "assistant",
+                "content": "Uma API é uma explicação errada para essa pergunta.",
+            },
+        ]
+
+        resultado = selecionar_historico(
+            "Você já fumou maconha?",
+            historico,
+        )
+
+        self.assertEqual(resultado, [])
 
     def test_ignora_historico_sem_relacao(self):
         historico = [

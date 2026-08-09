@@ -299,13 +299,17 @@ def selecionar_historico(
         "como",
         "uma",
         "voce",
+        "vc",
     }
 
-    tokens = {
-        palavra
-        for palavra in re.findall(r"[a-z0-9]+", normalizar(pergunta))
-        if len(palavra) > 2 and palavra not in tokens_ignorados
-    }
+    def extrair_tokens_relevantes(texto: str) -> set[str]:
+        return {
+            palavra
+            for palavra in re.findall(r"[a-z0-9]+", normalizar(texto))
+            if len(palavra) > 2 and palavra not in tokens_ignorados
+        }
+
+    tokens = extrair_tokens_relevantes(pergunta)
 
     selecionado = []
 
@@ -316,14 +320,15 @@ def selecionar_historico(
         if mensagem_usuario.get("role") != "user":
             continue
 
-        tokens_usuario = set(
-            re.findall(
-                r"[a-z0-9]+",
-                normalizar(mensagem_usuario.get("content", "")),
-            )
+        tokens_usuario = extrair_tokens_relevantes(
+            mensagem_usuario.get("content", "")
         )
 
-        if tokens and tokens.intersection(tokens_usuario):
+        if (
+            tokens
+            and tokens != tokens_usuario
+            and tokens.intersection(tokens_usuario)
+        ):
             selecionado.extend((mensagem_usuario, mensagem_assistente))
 
     return selecionado

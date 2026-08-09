@@ -13,6 +13,7 @@ from .memory import (
     migrar_historico_legado,
     salvar_conversa,
     salvar_fatos,
+    selecionar_historico,
     tratar_comando_de_memoria,
 )
 
@@ -101,7 +102,8 @@ def conversar(pergunta: str) -> dict:
         salvar_fatos(fatos)
 
     memorias = encontrar_memorias(pergunta)
-    historico = buscar_historico(HISTORY_LIMIT)
+    historico_completo = buscar_historico(HISTORY_LIMIT)
+    historico = selecionar_historico(pergunta, historico_completo)
 
     texto_resposta, desempenho = gerar_resposta(
         pergunta=pergunta,
