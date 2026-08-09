@@ -1,0 +1,253 @@
+import os
+import tempfile
+import unittest
+
+from app import database
+from app.memory import (
+    encontrar_memorias,
+    extrair_fatos,
+    listar_memorias,
+    salvar_fatos,
+    selecionar_historico,
+    tratar_comando_de_memoria,
+)
+
+
+class MemoryTests(unittest.TestCase):
+    def setUp(self):
+        self.pasta_temporaria = tempfile.TemporaryDirectory()
+        self.caminho_original = database.DB_PATH
+
+        database.DB_PATH = os.path.join(
+            self.pasta_temporaria.name,
+            "teste_memoria.db",
+        )
+
+        database.iniciar_banco()
+
+    def tearDown(self):
+        database.DB_PATH = self.caminho_original
+        self.pasta_temporaria.cleanup()
+
+    def test_salva_nome(self):
+        salvar_fatos(extrair_fatos("Meu nome é Kunh."))
+
+        memorias = listar_memorias()
+
+        self.assertEqual(len(memorias), 1)
+        self.assertEqual(memorias[0]["chave"], "nome_usuario")
+        self.assertEqual(memorias[0]["valor"], "Kunh")
+
+    def test_salva_gosto(self):
+        salvar_fatos(extrair_fatos("Eu gosto de programação."))
+
+        memorias = listar_memorias()
+
+        self.assertEqual(len(memorias), 1)
+        self.assertEqual(memorias[0]["chave"], "gosto_programacao")
+        self.assertEqual(memorias[0]["valor"], "programação")
+
+    def test_salva_curso(self):
+        salvar_fatos(
+            extrair_fatos(
+                "Estou cursando Sistemas de Informação."
+            )
+        )
+
+        memorias = listar_memorias()
+
+        self.assertEqual(len(memorias), 1)
+        self.assertEqual(memorias[0]["chave"], "curso_atual")
+        self.assertEqual(
+            memorias[0]["valor"],
+            "Sistemas de Informação",
+        )
+
+    def test_salva_objetivo(self):
+        salvar_fatos(
+            extrair_fatos(
+                "Meu objetivo é criar a Sky Companion."
+            )
+        )
+
+        memorias = listar_memorias()
+
+        self.assertEqual(len(memorias), 1)
+        self.assertEqual(
+            memorias[0]["chave"],
+            "objetivo_principal",
+        )
+        self.assertEqual(
+            memorias[0]["valor"],
+            "criar a Sky Companion",
+        )
+
+    def test_salva_planeta_favorito(self):
+        salvar_fatos(
+            extrair_fatos(
+                "Meu planeta imaginário favorito se chama Lumina."
+            )
+        )
+
+        memorias = listar_memorias()
+
+        self.assertEqual(len(memorias), 1)
+        self.assertEqual(
+            memorias[0]["chave"],
+            "planeta_imaginario_favorito",
+        )
+        self.assertEqual(memorias[0]["valor"], "Lumina")
+
+    def test_encontra_memoria_relacionada(self):
+        salvar_fatos(
+            extrair_fatos(
+                "Meu planeta imaginário favorito se chama Lumina."
+            )
+        )
+
+        memorias = encontrar_memorias(
+            "Qual é meu planeta imaginário favorito?"
+        )
+
+        self.assertEqual(len(memorias), 1)
+        self.assertEqual(memorias[0]["valor"], "Lumina")
+
+    def test_ignora_memoria_sem_relacao(self):
+        salvar_fatos(
+            extrair_fatos(
+                "Meu planeta imaginário favorito se chama Lumina."
+            )
+        )
+
+        memorias = encontrar_memorias("Explique o que é uma API.")
+
+        self.assertEqual(memorias, [])
+
+    def test_seleciona_historico_relacionado(self):
+        historico = [
+            {
+                "role": "user",
+                "content": "Como funciona uma API?",
+            },
+            {
+                "role": "assistant",
+                "content": "Uma API permite a comunicação entre sistemas.",
+            },
+            {
+                "role": "user",
+                "content": "O que é um banco de dados?",
+            },
+            {
+                "role": "assistant",
+                "content": "Um banco de dados armazena informações.",
+            },
+        ]
+
+        resultado = selecionar_historico(
+            "Como funciona uma API?",
+            historico,
+        )
+
+        self.assertEqual(resultado, historico[:2])
+
+    def test_ignora_historico_sem_relacao(self):
+        historico = [
+            {
+                "role": "user",
+                "content": "Como funciona uma API?",
+            },
+            {
+                "role": "assistant",
+                "content": "Uma API permite a comunicação entre sistemas.",
+            },
+            {
+                "role": "user",
+                "content": "O que é um banco de dados?",
+            },
+            {
+                "role": "assistant",
+                "content": "Um banco de dados armazena informações.",
+            },
+        ]
+
+        resultado = selecionar_historico(
+            "Você já fumou maconha?",
+            historico,
+        )
+
+        self.assertEqual(resultado, [])
+
+    def test_atualiza_memoria_existente(self):
+        salvar_fatos(
+            extrair_fatos(
+                "Meu planeta imaginário favorito se chama Lumina."
+            )
+        )
+
+        salvar_fatos(
+            extrair_fatos(
+                "Meu planeta imaginário favorito se chama Aurora."
+            )
+        )
+
+        memorias = listar_memorias()
+
+        self.assertEqual(len(memorias), 1)
+        self.assertEqual(memorias[0]["valor"], "Aurora")
+
+    def test_esquece_mesmo_com_ponto_final(self):
+        salvar_fatos(
+            extrair_fatos(
+                "Meu planeta imaginário favorito se chama Lumina."
+            )
+        )
+
+        resposta = tratar_comando_de_memoria(
+            "Esqueça meu planeta favorito."
+        )
+
+        self.assertEqual(resposta, "Certo. Esqueci: Lumina.")
+        self.assertEqual(listar_memorias(), [])
+
+    def test_esquece_todas_memorias(self):
+        salvar_fatos(extrair_fatos("Meu nome é Kunh."))
+        salvar_fatos(
+            extrair_fatos(
+                "Meu planeta imaginário favorito se chama Lumina."
+            )
+        )
+
+        resposta = tratar_comando_de_memoria(
+            "Esqueça tudo sobre mim."
+        )
+
+        self.assertEqual(
+            resposta,
+            "Certo. Apaguei todas as memórias essenciais sobre você.",
+        )
+        self.assertEqual(listar_memorias(), [])
+
+    def test_nao_salva_dado_sensivel(self):
+        fatos = extrair_fatos(
+            "Guarde que minha senha é teste123."
+        )
+
+        self.assertEqual(fatos, [])
+
+    def test_salva_projeto(self):
+        salvar_fatos(
+            extrair_fatos(
+                "Meu projeto atual se chama Sky Companion."
+            )
+        )
+
+        memorias = listar_memorias()
+
+        self.assertEqual(len(memorias), 1)
+        self.assertEqual(memorias[0]["chave"], "projeto_atual")
+        self.assertEqual(
+            memorias[0]["valor"],
+            "Sky Companion",
+        )
+if __name__ == "__main__":
+    unittest.main()

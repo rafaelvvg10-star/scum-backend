@@ -1,0 +1,361 @@
+import hashlib
+import re
+import unicodedata
+
+from .database import conectar
+
+
+SENSITIVE_WORDS = {
+    "senha",
+    "password",
+    "token",
+    "cpf",
+    "cartao",
+    "cvv",
+    "pin",
+    "chave privada",
+    "codigo de seguranca",
+    "codigo de acesso",
+}
+
+
+def normalizar(texto: str) -> str:
+    texto = unicodedata.normalize("NFKD", texto)
+    texto = "".join(letra for letra in texto if not unicodedata.combining(letra))
+    return re.sub(r"\s+", " ", texto.lower()).strip()
+
+
+def criar_chave(texto: str) -> str:
+    chave = re.sub(r"[^a-z0-9]+", "_", normalizar(texto)).strip("_")
+    return chave[:60] or "fato"
+
+
+def limpar_valor(valor: str) -> str:
+    return valor.strip().strip(" .,!?:;\"'")[:300]
+
+
+def contem_dado_sensivel(texto: str) -> bool:
+    texto_normalizado = normalizar(texto)
+    return any(palavra in texto_normalizado for palavra in SENSITIVE_WORDS)
+
+
+def extrair_fatos(texto: str) -> list[tuple[str, str, str]]:
+    if contem_dado_sensivel(texto):
+        return []
+
+    fatos: list[tuple[str, str, str]] = []
+
+    padroes = [
+        (
+            "identidade",
+            "nome_usuario",
+            r"(?:meu nome (?:é|e)|eu me chamo|me chamo|pode me chamar de)\s+([^.!?\n]{1,50})",
+        ),
+        (
+            "objetivo",
+            "objetivo_principal",
+            r"(?:meu objetivo (?:é|e)|meu objetivo principal (?:é|e))\s+([^.!?\n]{2,200})",
+        ),
+        (
+            "estudo",
+            "curso_atual",
+            r"(?:eu )?(?:curso|estou cursando|estudo)\s+([^.!?\n]{2,120})",
+        ),
+        (
+            "projeto",
+            "projeto_atual",
+            r"(?:meu projeto (?:atual )?(?:é|e|se chama))\s+([^.!?\n]{2,120})",
+        ),
+    ]
+
+    for categoria, chave, padrao in padroes:
+        resultado = re.search(padrao, texto, flags=re.IGNORECASE)
+
+        if resultado:
+            valor = limpar_valor(resultado.group(1))
+
+            if valor:
+                fatos.append((categoria, chave, valor))
+
+    favorito = re.search(
+        r"(?:meu|minha)\s+([^.!?\n]{2,60}?)\s+favorit[oa]\s+(?:é|e|se chama)\s+([^.!?\n]{1,120})",
+        texto,
+        flags=re.IGNORECASE,
+    )
+
+    if favorito:
+        assunto = limpar_valor(favorito.group(1))
+        valor = limpar_valor(favorito.group(2))
+        fatos.append(("preferencia", f"{criar_chave(assunto)}_favorito", valor))
+
+    gosto = re.search(
+        r"(?:eu\s+)?gosto\s+(?:muito\s+)?de\s+([^.!?\n]{2,160})",
+        texto,
+        flags=re.IGNORECASE,
+    )
+
+    if gosto:
+        valor = limpar_valor(gosto.group(1))
+        fatos.append(("preferencia", f"gosto_{criar_chave(valor)}", valor))
+
+    prefiro = re.search(
+        r"(?:eu\s+)?prefiro\s+([^.!?\n]{2,160})",
+        texto,
+        flags=re.IGNORECASE,
+    )
+
+    if prefiro:
+        valor = limpar_valor(prefiro.group(1))
+        fatos.append(("preferencia", f"prefere_{criar_chave(valor)}", valor))
+
+    pedido_memoria = re.search(
+        r"(?:guarde|lembre|memorize)(?: esta informação)?(?: de)? que\s+([^\n]{2,250})",
+        texto,
+        flags=re.IGNORECASE,
+    )
+
+    if pedido_memoria:
+        valor = limpar_valor(pedido_memoria.group(1))
+        resumo = hashlib.sha256(normalizar(valor).encode()).hexdigest()[:12]
+        fatos.append(("fato", f"fato_{resumo}", valor))
+
+    unicos = {}
+
+    for categoria, chave, valor in fatos:
+        if valor and not contem_dado_sensivel(valor):
+            unicos[chave] = (categoria, chave, valor)
+
+    return list(unicos.values())
+
+
+def salvar_fatos(fatos: list[tuple[str, str, str]]) -> None:
+    with conectar() as conn:
+        for categoria, chave, valor in fatos:
+            conn.execute(
+                """
+                INSERT INTO memorias (categoria, chave, valor)
+                VALUES (?, ?, ?)
+                ON CONFLICT(chave) DO UPDATE SET
+                    categoria = excluded.categoria,
+                    valor = excluded.valor,
+                    atualizado_em = CURRENT_TIMESTAMP
+                """,
+                (categoria, chave, valor),
+            )
+
+
+def listar_memorias() -> list[dict]:
+    with conectar() as conn:
+        rows = conn.execute(
+            "SELECT categoria, chave, valor FROM memorias ORDER BY categoria, chave"
+        ).fetchall()
+
+    return [dict(row) for row in rows]
+
+
+def texto_das_memorias(memorias: list[dict]) -> str:
+    if not memorias:
+        return "Nenhuma memória essencial foi registrada ainda."
+
+    linhas = ["Memórias confirmadas sobre Kunh:"]
+
+    linhas.extend(
+        f"- {memoria['chave'].replace('_', ' ')}: {memoria['valor']}"
+        for memoria in memorias
+    )
+
+    return "\n".join(linhas)
+
+
+def migrar_historico_legado() -> None:
+    with conectar() as conn:
+        inicio = conn.execute(
+            "SELECT valor FROM configuracoes WHERE chave = 'historico_inicio'"
+        ).fetchone()
+
+        if inicio is not None:
+            return
+
+        perguntas_antigas = conn.execute(
+            "SELECT pergunta FROM conversas ORDER BY id"
+        ).fetchall()
+
+    for linha in perguntas_antigas:
+        salvar_fatos(extrair_fatos(linha["pergunta"]))
+
+    with conectar() as conn:
+        proximo_id = conn.execute(
+            "SELECT COALESCE(MAX(id), 0) + 1 FROM conversas"
+        ).fetchone()[0]
+
+        conn.execute(
+            "INSERT INTO configuracoes (chave, valor) VALUES ('historico_inicio', ?)",
+            (str(proximo_id),),
+        )
+
+
+def buscar_historico(limite: int) -> list[dict]:
+    with conectar() as conn:
+        inicio = conn.execute(
+            "SELECT valor FROM configuracoes WHERE chave = 'historico_inicio'"
+        ).fetchone()
+
+        inicio_id = int(inicio["valor"]) if inicio else 1
+
+        rows = conn.execute(
+            """
+            SELECT pergunta, resposta
+            FROM conversas
+            WHERE id >= ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (inicio_id, limite),
+        ).fetchall()
+
+    mensagens = []
+
+    for row in reversed(rows):
+        mensagens.append({"role": "user", "content": row["pergunta"]})
+        mensagens.append({"role": "assistant", "content": row["resposta"]})
+
+    return mensagens
+
+
+def salvar_conversa(pergunta: str, resposta: str) -> None:
+    with conectar() as conn:
+        conn.execute(
+            "INSERT INTO conversas (pergunta, resposta) VALUES (?, ?)",
+            (pergunta, resposta),
+        )
+
+
+def formatar_lista_para_usuario(memorias: list[dict]) -> str:
+    if not memorias:
+        return "Ainda não guardei nenhuma informação essencial sobre você."
+
+    itens = "\n".join(
+        f"• {memoria['chave'].replace('_', ' ').capitalize()}: {memoria['valor']}"
+        for memoria in memorias
+    )
+
+    return f"Isto é o que lembro sobre você:\n{itens}"
+
+
+def encontrar_memorias(assunto: str) -> list[dict]:
+    tokens_ignorados = {
+        "a",
+        "as",
+        "de",
+        "do",
+        "da",
+        "meu",
+        "minha",
+        "o",
+        "os",
+        "que",
+        "sobre",
+    }
+
+    palavras = re.findall(r"[a-z0-9]+", normalizar(assunto))
+
+    tokens = {
+        palavra
+        for palavra in palavras
+        if palavra not in tokens_ignorados and len(palavra) > 2
+    }
+
+    encontradas = []
+
+    for memoria in listar_memorias():
+        conteudo = normalizar(
+            f"{memoria['categoria']} {memoria['chave']} {memoria['valor']}"
+        ).replace("_", " ")
+
+        if tokens and any(token in conteudo for token in tokens):
+            encontradas.append(memoria)
+
+    return encontradas
+
+
+def selecionar_historico(
+    pergunta: str,
+    historico: list[dict],
+) -> list[dict]:
+    tokens_ignorados = {
+        "a",
+        "as",
+        "de",
+        "do",
+        "da",
+        "meu",
+        "minha",
+        "o",
+        "os",
+        "que",
+        "sobre",
+        "qual",
+        "quais",
+        "como",
+        "uma",
+        "voce",
+    }
+
+    tokens = {
+        palavra
+        for palavra in re.findall(r"[a-z0-9]+", normalizar(pergunta))
+        if len(palavra) > 2 and palavra not in tokens_ignorados
+    }
+
+    selecionado = []
+
+    for indice in range(0, len(historico) - 1, 2):
+        mensagem_usuario = historico[indice]
+        mensagem_assistente = historico[indice + 1]
+
+        if mensagem_usuario.get("role") != "user":
+            continue
+
+        tokens_usuario = set(
+            re.findall(
+                r"[a-z0-9]+",
+                normalizar(mensagem_usuario.get("content", "")),
+            )
+        )
+
+        if tokens and tokens.intersection(tokens_usuario):
+            selecionado.extend((mensagem_usuario, mensagem_assistente))
+
+    return selecionado
+
+
+def tratar_comando_de_memoria(pergunta: str) -> str | None:
+    texto = normalizar(pergunta)
+
+    if re.search(r"(?:o que|quais coisas).*(?:lembra|sabe).*(?:mim|meu respeito)", texto):
+        return formatar_lista_para_usuario(listar_memorias())
+
+    if re.search(r"esquec(?:a|e).*(?:tudo|todas).*(?:mim|memoria)?", texto):
+        with conectar() as conn:
+            conn.execute("DELETE FROM memorias")
+
+        return "Certo. Apaguei todas as memórias essenciais sobre você."
+
+    esquecer = re.search(r"esquec(?:a|e)\s+(?:que\s+)?(.+)", texto)
+
+    if esquecer:
+        encontradas = encontrar_memorias(esquecer.group(1))
+
+        if not encontradas:
+            return "Não encontrei uma memória correspondente para apagar."
+
+        with conectar() as conn:
+            conn.executemany(
+                "DELETE FROM memorias WHERE chave = ?",
+                [(memoria["chave"],) for memoria in encontradas],
+            )
+
+        valores = ", ".join(memoria["valor"] for memoria in encontradas)
+        return f"Certo. Esqueci: {valores}."
+
+    return None

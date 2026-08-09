@@ -1,0 +1,69 @@
+from typing import Any
+
+import ollama
+
+from .config import MAX_OUTPUT_TOKENS, MODEL, SYSTEM_PROMPT
+from .memory import texto_das_memorias
+
+
+def gerar_resposta(
+    pergunta: str,
+    memorias: list[dict],
+    historico: list[dict],
+) -> tuple[str, dict]:
+    resposta = ollama.chat(
+        model=MODEL,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": texto_das_memorias(memorias)},
+            *historico,
+            {"role": "user", "content": pergunta},
+        ],
+        options={
+            "temperature": 0.2,
+            "num_predict": MAX_OUTPUT_TOKENS,
+        },
+    )
+
+    texto = resposta["message"]["content"].strip()
+    total_duration = _ler_inteiro_opcional(resposta, "total_duration")
+    load_duration = _ler_inteiro_opcional(resposta, "load_duration")
+    prompt_eval_count = _ler_inteiro_opcional(resposta, "prompt_eval_count")
+    eval_count = _ler_inteiro_opcional(resposta, "eval_count")
+    eval_duration = _ler_inteiro_opcional(resposta, "eval_duration")
+
+    tokens_por_segundo = None
+    if eval_count is not None and eval_duration is not None and eval_duration > 0:
+        tokens_por_segundo = round(eval_count * 1_000_000_000 / eval_duration, 2)
+
+    desempenho = {
+        "ollama_total_ms": _nanos_para_ms(total_duration),
+        "ollama_carregamento_ms": _nanos_para_ms(load_duration),
+        "tokens_prompt": prompt_eval_count,
+        "tokens_gerados": eval_count,
+        "tempo_geracao_ms": _nanos_para_ms(eval_duration),
+        "tokens_por_segundo": tokens_por_segundo,
+    }
+
+    return texto, desempenho
+
+
+def _ler_inteiro_opcional(resposta: Any, campo: str) -> int | None:
+    valor = None
+
+    if isinstance(resposta, dict):
+        valor = resposta.get(campo)
+    else:
+        valor = getattr(resposta, campo, None)
+
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return None
+
+    return int(valor)
+
+
+def _nanos_para_ms(duracao: int | None) -> float | None:
+    if duracao is None:
+        return None
+
+    return round(duracao / 1_000_000, 3)

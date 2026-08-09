@@ -1,0 +1,124 @@
+import time
+
+from fastapi import FastAPI, HTTPException
+
+from .assistant import gerar_resposta
+from .config import HISTORY_LIMIT, MODEL
+from .database import conectar, iniciar_banco
+from .memory import (
+    buscar_historico,
+    encontrar_memorias,
+    extrair_fatos,
+    listar_memorias,
+    migrar_historico_legado,
+    salvar_conversa,
+    salvar_fatos,
+    tratar_comando_de_memoria,
+)
+
+
+app = FastAPI(title="Sky Companion API", version="2.1.0")
+
+
+@app.on_event("startup")
+def iniciar_aplicacao() -> None:
+    iniciar_banco()
+    migrar_historico_legado()
+
+
+@app.get("/health")
+def health() -> dict:
+    return {
+        "status": "ok",
+        "modelo": MODEL,
+    }
+
+
+@app.get("/memorias")
+def consultar_memorias() -> dict:
+    memorias = listar_memorias()
+
+    return {
+        "total": len(memorias),
+        "memorias": memorias,
+    }
+
+
+@app.delete("/memorias/{chave}")
+def apagar_memoria(chave: str) -> dict:
+    with conectar() as conn:
+        cursor = conn.execute(
+            "DELETE FROM memorias WHERE chave = ?",
+            (chave,),
+        )
+
+    if cursor.rowcount == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Memória não encontrada",
+        )
+
+    return {"apagada": chave}
+
+
+@app.post("/chat")
+def conversar(pergunta: str) -> dict:
+    inicio_requisicao = time.perf_counter_ns()
+    pergunta = pergunta.strip()
+
+    if not pergunta:
+        raise HTTPException(
+            status_code=400,
+            detail="A pergunta não pode estar vazia",
+        )
+
+    resposta_de_comando = tratar_comando_de_memoria(pergunta)
+
+    if resposta_de_comando is not None:
+        salvar_conversa(pergunta, resposta_de_comando)
+
+        return {
+            "pergunta": pergunta,
+            "resposta": resposta_de_comando,
+            "memorias_usadas": len(listar_memorias()),
+            "desempenho": {
+                "tempo_total_ms": round(
+                    (time.perf_counter_ns() - inicio_requisicao) / 1_000_000,
+                    3,
+                ),
+                "ollama_total_ms": None,
+                "ollama_carregamento_ms": None,
+                "tokens_prompt": None,
+                "tokens_gerados": None,
+                "tempo_geracao_ms": None,
+                "tokens_por_segundo": None,
+            },
+        }
+
+    fatos = extrair_fatos(pergunta)
+
+    if fatos:
+        salvar_fatos(fatos)
+
+    memorias = encontrar_memorias(pergunta)
+    historico = buscar_historico(HISTORY_LIMIT)
+
+    texto_resposta, desempenho = gerar_resposta(
+        pergunta=pergunta,
+        memorias=memorias,
+        historico=historico,
+    )
+
+    salvar_conversa(pergunta, texto_resposta)
+    desempenho["tempo_total_ms"] = round(
+        (time.perf_counter_ns() - inicio_requisicao) / 1_000_000,
+        3,
+    )
+
+    return {
+        "pergunta": pergunta,
+        "resposta": texto_resposta,
+        "memorias_usadas": len(memorias),
+        "memorias_salvas": len(fatos),
+        "desempenho": desempenho,
+    }

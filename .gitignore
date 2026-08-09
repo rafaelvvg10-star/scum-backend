@@ -1,0 +1,30 @@
+# Ambiente virtual
+venv/
+.venv/
+
+# Banco local e backups
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Código compilado e caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Backups locais
+becap/
+api_backup_*.py
+*.bak
+*.backup
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
