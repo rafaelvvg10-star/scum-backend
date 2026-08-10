@@ -3,13 +3,19 @@ import time
 from fastapi import FastAPI, HTTPException
 
 from .assistant import gerar_resposta
-from .config import HISTORY_CONTEXT_CHAR_LIMIT, HISTORY_LIMIT, MODEL
+from .config import (
+    HISTORY_CONTEXT_CHAR_LIMIT,
+    HISTORY_LIMIT,
+    MEMORY_CONTEXT_CHAR_LIMIT,
+    MODEL,
+)
 from .database import conectar, iniciar_banco
 from .memory import (
     buscar_historico,
     encontrar_memorias,
     extrair_fatos,
     limitar_historico_por_caracteres,
+    limitar_memorias_por_caracteres,
     listar_memorias,
     migrar_historico_legado,
     responder_memoria_direta,
@@ -111,8 +117,11 @@ def conversar(pergunta: str) -> dict:
     if fatos:
         salvar_fatos(fatos)
 
-    memorias = encontrar_memorias(pergunta)
-    resposta_memoria = responder_memoria_direta(pergunta, memorias)
+    memorias_encontradas = encontrar_memorias(pergunta)
+    resposta_memoria = responder_memoria_direta(
+        pergunta,
+        memorias_encontradas,
+    )
 
     if resposta_memoria is not None:
         salvar_conversa(pergunta, resposta_memoria)
@@ -120,7 +129,7 @@ def conversar(pergunta: str) -> dict:
         return {
             "pergunta": pergunta,
             "resposta": resposta_memoria,
-            "memorias_usadas": len(memorias),
+            "memorias_usadas": len(memorias_encontradas),
             "memorias_salvas": len(fatos),
             "desempenho": {
                 "tempo_total_ms": round(
@@ -144,6 +153,10 @@ def conversar(pergunta: str) -> dict:
             },
         }
 
+    memorias = limitar_memorias_por_caracteres(
+        memorias_encontradas,
+        MEMORY_CONTEXT_CHAR_LIMIT,
+    )
     historico_completo = buscar_historico(HISTORY_LIMIT)
     historico_relacionado = selecionar_historico(
         pergunta,

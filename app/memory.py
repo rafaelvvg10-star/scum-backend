@@ -169,6 +169,26 @@ def texto_das_memorias(memorias: list[dict]) -> str:
     return "\n".join(linhas)
 
 
+def limitar_memorias_por_caracteres(
+    memorias: list[dict],
+    limite: int,
+) -> list[dict]:
+    if limite <= 0:
+        return []
+
+    selecionadas = []
+
+    for memoria in memorias:
+        memoria_candidata = [*selecionadas, memoria]
+
+        if len(texto_das_memorias(memoria_candidata)) > limite:
+            break
+
+        selecionadas.append(memoria)
+
+    return selecionadas
+
+
 def responder_memoria_direta(
     pergunta: str,
     memorias: list[dict],

@@ -7,10 +7,12 @@ from app.memory import (
     encontrar_memorias,
     extrair_fatos,
     limitar_historico_por_caracteres,
+    limitar_memorias_por_caracteres,
     listar_memorias,
     responder_memoria_direta,
     salvar_fatos,
     selecionar_historico,
+    texto_das_memorias,
     tratar_comando_de_memoria,
 )
 
@@ -124,6 +126,39 @@ class MemoryTests(unittest.TestCase):
         memorias = encontrar_memorias("Explique o que é uma API.")
 
         self.assertEqual(memorias, [])
+
+    def test_limita_memorias_por_caracteres(self):
+        memorias = [
+            {
+                "categoria": "preferencia",
+                "chave": "planeta_favorito",
+                "valor": "Lumina",
+            },
+            {
+                "categoria": "estudo",
+                "chave": "curso_atual",
+                "valor": "Sistemas de Informação",
+            },
+        ]
+        limite = len(texto_das_memorias([memorias[0]]))
+
+        resultado = limitar_memorias_por_caracteres(memorias, limite)
+
+        self.assertEqual(resultado, [memorias[0]])
+
+    def test_nao_envia_memoria_parcial(self):
+        memorias = [
+            {
+                "categoria": "preferencia",
+                "chave": "planeta_favorito",
+                "valor": "Lumina",
+            }
+        ]
+        limite = len(texto_das_memorias(memorias)) - 1
+
+        resultado = limitar_memorias_por_caracteres(memorias, limite)
+
+        self.assertEqual(resultado, [])
 
     def test_responde_memoria_direta(self):
         memorias = [

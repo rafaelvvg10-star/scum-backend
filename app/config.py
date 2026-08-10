@@ -3,6 +3,8 @@ DB_PATH = "memoria.db"
 HISTORY_LIMIT = 4
 # Limite de caracteres reservados ao histórico enviado ao modelo.
 HISTORY_CONTEXT_CHAR_LIMIT = 600
+# Limite de caracteres reservados às memórias enviadas ao modelo.
+MEMORY_CONTEXT_CHAR_LIMIT = 400
 # Limita a quantidade máxima de tokens gerados em cada resposta.
 MAX_OUTPUT_TOKENS = 80
 
