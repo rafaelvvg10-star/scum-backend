@@ -1,9 +1,41 @@
+import re
+import unicodedata
 from typing import Any
 
 import ollama
 
 from .config import MAX_OUTPUT_TOKENS, MODEL, SYSTEM_PROMPT
 from .memory import texto_das_memorias
+
+
+RESPOSTA_SEM_DADOS_ATUAIS = (
+    "Não consigo consultar informações atualizadas em tempo real agora — "
+    "tô sem internet kkk."
+)
+
+
+def pergunta_exige_dados_em_tempo_real(pergunta: str) -> bool:
+    texto = unicodedata.normalize("NFKD", pergunta)
+    texto = "".join(
+        caractere
+        for caractere in texto
+        if not unicodedata.combining(caractere)
+    )
+    texto = re.sub(r"\s+", " ", texto.lower()).strip()
+
+    if re.match(r"^(?:o que (?:e|sao)|como funciona|explique)", texto):
+        return False
+
+    assuntos_atuais = (
+        r"\b(?:clima|tempo|temperatura|previsao do tempo|vai chover)\b",
+        r"\b(?:noticia|noticias|ultimas noticias)\b",
+        r"\b(?:preco|precos|cotacao|cotacoes|valor do dolar|valor do euro)\b",
+        r"\b(?:horario|horarios|que horas)\b",
+        r"\b(?:placar|placares|resultado do jogo|resultados dos jogos)\b",
+        r"\b(?:transito|congestionamento|engarrafamento)\b",
+    )
+
+    return any(re.search(padrao, texto) for padrao in assuntos_atuais)
 
 
 def gerar_resposta(
@@ -38,6 +70,18 @@ def gerar_resposta(
             + len(pergunta)
         ),
     }
+
+    if pergunta_exige_dados_em_tempo_real(pergunta):
+        desempenho = {
+            "ollama_total_ms": None,
+            "ollama_carregamento_ms": None,
+            "tokens_prompt": None,
+            "tokens_gerados": None,
+            "tempo_geracao_ms": None,
+            "tokens_por_segundo": None,
+        }
+
+        return RESPOSTA_SEM_DADOS_ATUAIS, desempenho, contexto
 
     resposta = ollama.chat(
         model=MODEL,
