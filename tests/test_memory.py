@@ -10,6 +10,7 @@ from app.memory import (
     limitar_memorias_por_caracteres,
     listar_memorias,
     responder_memoria_direta,
+    salvar_conversa,
     salvar_fatos,
     selecionar_historico,
     texto_das_memorias,
@@ -124,6 +125,17 @@ class MemoryTests(unittest.TestCase):
         )
 
         memorias = encontrar_memorias("Explique o que é uma API.")
+
+        self.assertEqual(memorias, [])
+
+    def test_lore_nao_aparece_em_pergunta_tecnica_aleatoria(self):
+        salvar_fatos(
+            extrair_fatos(
+                "Lembre que no nosso lore existe o reino da Capinha Azul."
+            )
+        )
+
+        memorias = encontrar_memorias("Como funciona uma API REST?")
 
         self.assertEqual(memorias, [])
 
@@ -328,6 +340,20 @@ class MemoryTests(unittest.TestCase):
 
         self.assertEqual(len(memorias), 1)
         self.assertEqual(memorias[0]["valor"], "Aurora")
+
+    def test_limpar_historico_nao_apaga_memorias(self):
+        salvar_fatos(extrair_fatos("Meu nome é Kunh."))
+        salvar_conversa("Olá", "Oi!")
+
+        with database.conectar() as conn:
+            conn.execute("DELETE FROM conversas")
+            total_conversas = conn.execute(
+                "SELECT COUNT(*) FROM conversas"
+            ).fetchone()[0]
+
+        self.assertEqual(total_conversas, 0)
+        self.assertEqual(len(listar_memorias()), 1)
+        self.assertEqual(listar_memorias()[0]["valor"], "Kunh")
 
     def test_esquece_mesmo_com_ponto_final(self):
         salvar_fatos(

@@ -1,16 +1,26 @@
 import re
+import time
 import unicodedata
 from typing import Any
 
 import ollama
+from groq import Groq
 
-from .config import MAX_OUTPUT_TOKENS, MODEL, SYSTEM_PROMPT
+from .config import (
+    GROQ_API_KEY,
+    GROQ_MODEL,
+    MAX_OUTPUT_TOKENS,
+    MODEL,
+    SYSTEM_PROMPT,
+)
 from .memory import texto_das_memorias
 
 
 RESPOSTA_SEM_DADOS_ATUAIS = (
-    "Não consigo consultar informações atualizadas em tempo real agora — "
-    "tô sem internet kkk."
+    "Não consigo consultar informações atualizadas em tempo real agora."
+)
+RESPOSTA_FALHA_GERACAO = (
+    "Não consegui formular uma resposta agora. Tente novamente em instantes."
 )
 
 
@@ -42,6 +52,8 @@ def gerar_resposta(
     pergunta: str,
     memorias: list[dict],
     historico: list[dict],
+    provedor: str | None = None,
+    modelo: str | None = None,
 ) -> tuple[str, dict, dict]:
     texto_memorias = texto_das_memorias(memorias) if memorias else ""
     messages = [
@@ -73,6 +85,9 @@ def gerar_resposta(
 
     if pergunta_exige_dados_em_tempo_real(pergunta):
         desempenho = {
+            "provedor": "sem_consulta",
+            "modelo": None,
+            "groq_total_ms": None,
             "ollama_total_ms": None,
             "ollama_carregamento_ms": None,
             "tokens_prompt": None,
@@ -83,8 +98,60 @@ def gerar_resposta(
 
         return RESPOSTA_SEM_DADOS_ATUAIS, desempenho, contexto
 
+    if provedor != "ollama" and GROQ_API_KEY:
+        try:
+            return _gerar_resposta_groq(messages, contexto)
+        except Exception:
+            # A indisponibilidade da Groq nunca deve interromper o chat.
+            pass
+
+    try:
+        return _gerar_resposta_ollama(
+            messages,
+            contexto,
+            modelo=modelo if provedor == "ollama" else MODEL,
+        )
+    except Exception:
+        return RESPOSTA_FALHA_GERACAO, _desempenho_sem_consulta(), contexto
+
+
+def _gerar_resposta_groq(
+    messages: list[dict],
+    contexto: dict,
+) -> tuple[str, dict, dict]:
+    inicio = time.perf_counter_ns()
+    resposta = Groq(api_key=GROQ_API_KEY).chat.completions.create(
+        model=GROQ_MODEL,
+        messages=messages,
+        temperature=0.2,
+        max_tokens=MAX_OUTPUT_TOKENS,
+    )
+    total_ms = round((time.perf_counter_ns() - inicio) / 1_000_000, 3)
+    texto = _validar_texto_resposta(resposta.choices[0].message.content)
+    uso = getattr(resposta, "usage", None)
+
+    desempenho = {
+        "provedor": "groq",
+        "modelo": GROQ_MODEL,
+        "groq_total_ms": total_ms,
+        "ollama_total_ms": None,
+        "ollama_carregamento_ms": None,
+        "tokens_prompt": _ler_inteiro_opcional(uso, "prompt_tokens"),
+        "tokens_gerados": _ler_inteiro_opcional(uso, "completion_tokens"),
+        "tempo_geracao_ms": None,
+        "tokens_por_segundo": None,
+    }
+
+    return texto, desempenho, contexto
+
+
+def _gerar_resposta_ollama(
+    messages: list[dict],
+    contexto: dict,
+    modelo: str = MODEL,
+) -> tuple[str, dict, dict]:
     resposta = ollama.chat(
-        model=MODEL,
+        model=modelo,
         messages=messages,
         options={
             "temperature": 0.2,
@@ -92,7 +159,7 @@ def gerar_resposta(
         },
     )
 
-    texto = resposta["message"]["content"].strip()
+    texto = _validar_texto_resposta(resposta["message"]["content"])
     total_duration = _ler_inteiro_opcional(resposta, "total_duration")
     load_duration = _ler_inteiro_opcional(resposta, "load_duration")
     prompt_eval_count = _ler_inteiro_opcional(resposta, "prompt_eval_count")
@@ -104,6 +171,9 @@ def gerar_resposta(
         tokens_por_segundo = round(eval_count * 1_000_000_000 / eval_duration, 2)
 
     desempenho = {
+        "provedor": "ollama",
+        "modelo": modelo,
+        "groq_total_ms": None,
         "ollama_total_ms": _nanos_para_ms(total_duration),
         "ollama_carregamento_ms": _nanos_para_ms(load_duration),
         "tokens_prompt": prompt_eval_count,
@@ -115,18 +185,54 @@ def gerar_resposta(
     return texto, desempenho, contexto
 
 
-def _ler_inteiro_opcional(resposta: Any, campo: str) -> int | None:
-    valor = None
+def listar_modelos_ollama() -> list[str]:
+    resposta = ollama.list()
+    modelos = _ler_campo(resposta, "models") or []
+    nomes = {
+        nome.strip()
+        for item in modelos
+        if isinstance((nome := _ler_campo(item, "model")), str)
+        and nome.strip()
+    }
 
-    if isinstance(resposta, dict):
-        valor = resposta.get(campo)
-    else:
-        valor = getattr(resposta, campo, None)
+    return sorted(nomes, key=str.casefold)
+
+
+def _validar_texto_resposta(conteudo: Any) -> str:
+    if not isinstance(conteudo, str) or not conteudo.strip():
+        raise ValueError("O provedor retornou uma resposta vazia ou inválida")
+
+    return conteudo.strip()
+
+
+def _desempenho_sem_consulta() -> dict:
+    return {
+        "provedor": "sem_consulta",
+        "modelo": None,
+        "groq_total_ms": None,
+        "ollama_total_ms": None,
+        "ollama_carregamento_ms": None,
+        "tokens_prompt": None,
+        "tokens_gerados": None,
+        "tempo_geracao_ms": None,
+        "tokens_por_segundo": None,
+    }
+
+
+def _ler_inteiro_opcional(resposta: Any, campo: str) -> int | None:
+    valor = _ler_campo(resposta, campo)
 
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         return None
 
     return int(valor)
+
+
+def _ler_campo(resposta: Any, campo: str) -> Any:
+    if isinstance(resposta, dict):
+        return resposta.get(campo)
+
+    return getattr(resposta, campo, None)
 
 
 def _nanos_para_ms(duracao: int | None) -> float | None:
