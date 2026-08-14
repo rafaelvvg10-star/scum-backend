@@ -3,13 +3,12 @@ import time
 
 from fastapi import FastAPI, HTTPException
 
-from .assistant import gerar_resposta, listar_modelos_ollama
+from .assistant import gerar_resposta
 from .config import (
     GROQ_MODEL,
     HISTORY_CONTEXT_CHAR_LIMIT,
     HISTORY_LIMIT,
     MEMORY_CONTEXT_CHAR_LIMIT,
-    MODEL,
 )
 from .database import conectar, iniciar_banco
 from .memory import (
@@ -43,7 +42,8 @@ def iniciar_aplicacao() -> None:
 def health() -> dict:
     return {
         "status": "ok",
-        "modelo": MODEL,
+        "provedor": "groq",
+        "modelo": GROQ_MODEL,
     }
 
 
@@ -54,26 +54,6 @@ def consultar_memorias() -> dict:
     return {
         "total": len(memorias),
         "memorias": memorias,
-    }
-
-
-@app.get("/modelos")
-def consultar_modelos() -> dict:
-    try:
-        modelos_ollama = listar_modelos_ollama()
-    except Exception as erro:
-        raise HTTPException(
-            status_code=503,
-            detail="Não foi possível consultar os modelos locais do Ollama.",
-        ) from erro
-
-    return {
-        "padrao": {
-            "provedor": "groq",
-            "modelo": GROQ_MODEL,
-        },
-        "modelos_groq": [GROQ_MODEL],
-        "modelos_ollama": modelos_ollama,
     }
 
 
@@ -97,8 +77,6 @@ def apagar_memoria(chave: str) -> dict:
 @app.post("/chat")
 def conversar(
     pergunta: str,
-    provedor: str | None = None,
-    modelo: str | None = None,
 ) -> dict:
     inicio_requisicao = time.perf_counter_ns()
     pergunta = pergunta.strip()
@@ -108,11 +86,6 @@ def conversar(
             status_code=400,
             detail="A pergunta não pode estar vazia",
         )
-
-    provedor_selecionado, modelo_selecionado = _resolver_selecao_modelo(
-        provedor,
-        modelo,
-    )
 
     resposta_de_comando = tratar_comando_de_memoria(pergunta)
 
@@ -133,8 +106,6 @@ def conversar(
                     3,
                 ),
                 "groq_total_ms": None,
-                "ollama_total_ms": None,
-                "ollama_carregamento_ms": None,
                 "tokens_prompt": None,
                 "tokens_gerados": None,
                 "tempo_geracao_ms": None,
@@ -181,8 +152,6 @@ def conversar(
                     3,
                 ),
                 "groq_total_ms": None,
-                "ollama_total_ms": None,
-                "ollama_carregamento_ms": None,
                 "tokens_prompt": None,
                 "tokens_gerados": None,
                 "tempo_geracao_ms": None,
@@ -218,8 +187,6 @@ def conversar(
         pergunta=pergunta,
         memorias=memorias,
         historico=historico,
-        provedor=provedor_selecionado,
-        modelo=modelo_selecionado,
     )
 
     salvar_conversa(pergunta, texto_resposta)
@@ -248,50 +215,3 @@ def _registrar_provedor(desempenho: dict) -> None:
         desempenho["provedor"],
         desempenho["modelo"],
     )
-
-
-def _resolver_selecao_modelo(
-    provedor: str | None,
-    modelo: str | None,
-) -> tuple[str | None, str | None]:
-    provedor_normalizado = (provedor or "automatico").strip().lower()
-    modelo_normalizado = modelo.strip() if modelo and modelo.strip() else None
-
-    if provedor_normalizado not in {"automatico", "groq", "ollama"}:
-        raise HTTPException(
-            status_code=400,
-            detail="Provedor inválido. Use automatico, groq ou ollama.",
-        )
-
-    if provedor_normalizado == "groq":
-        if modelo_normalizado not in {None, GROQ_MODEL}:
-            raise HTTPException(
-                status_code=400,
-                detail="Modelo inválido para o provedor Groq.",
-            )
-
-        return "groq", GROQ_MODEL
-
-    if provedor_normalizado == "automatico" and modelo_normalizado in {
-        None,
-        GROQ_MODEL,
-    }:
-        return None, None
-
-    modelo_local = modelo_normalizado or MODEL
-
-    try:
-        modelos_disponiveis = listar_modelos_ollama()
-    except Exception as erro:
-        raise HTTPException(
-            status_code=503,
-            detail="Não foi possível consultar os modelos locais do Ollama.",
-        ) from erro
-
-    if modelo_local not in modelos_disponiveis:
-        raise HTTPException(
-            status_code=400,
-            detail="O modelo local solicitado não está disponível no Ollama.",
-        )
-
-    return "ollama", modelo_local

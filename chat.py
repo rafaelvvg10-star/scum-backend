@@ -1,5 +1,6 @@
-import ollama
 import sqlite3
+
+from app.assistant import gerar_resposta
 
 # Conecta no banco de memória
 conn = sqlite3.connect("memoria.db")
@@ -8,16 +9,9 @@ cursor = conn.cursor()
 # Pergunta do usuário
 pergunta = input("Você: ")
 
-# Pergunta pro modelo
-resposta = ollama.chat(
-    model="llama3.2:1b",
-    messages=[
-        {"role": "user", "content": pergunta}
-    ]
-)
-
-texto_resposta = resposta["message"]["content"]
-print("Sky:", texto_resposta)
+# Pergunta para a Groq
+texto_resposta, _, _ = gerar_resposta(pergunta, [], [])
+print("Scum:", texto_resposta)
 
 # Salva no banco de memória
 cursor.execute(

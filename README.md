@@ -1,15 +1,15 @@
-# Sky Companion — Backend Local
+# Scum — Backend
 
-Backend local da Sky Companion. Ele recebe mensagens do aplicativo mobile, consulta o modelo local Ollama, mantém o histórico de conversa e guarda memórias essenciais em SQLite.
+Backend do Scum. Ele recebe mensagens do aplicativo mobile, consulta a Groq, mantém o histórico de conversa e guarda memórias essenciais em SQLite.
 
 ## Tecnologias
 
 - Python 3.12
 - FastAPI
 - Uvicorn
-- Ollama
+- Groq
 - SQLite
-- Modelo `llama3.2:1b`
+- Modelo `openai/gpt-oss-20b`
 
 ## Estrutura
 
@@ -36,10 +36,10 @@ sky-companion/
 | Arquivo | Responsabilidade |
 |---|---|
 | `api.py` | Ponto de entrada compatível com o comando antigo do Uvicorn. |
-| `app/config.py` | Modelo, caminho do banco, limite do histórico e personalidade da Sky. |
+| `app/config.py` | Modelo Groq, caminho do banco, limites de contexto e personalidade do Scum. |
 | `app/database.py` | Conexão SQLite e criação das tabelas. |
 | `app/memory.py` | Extração, gravação, consulta, atualização e esquecimento de memórias. |
-| `app/assistant.py` | Comunicação com o Ollama e geração de respostas. |
+| `app/assistant.py` | Comunicação exclusiva com a Groq e geração de respostas. |
 | `app/main.py` | Rotas FastAPI e coordenação das partes do backend. |
 | `tests/test_memory.py` | Testes automatizados da memória. |
 
@@ -58,16 +58,10 @@ Instale as dependências, se necessário:
 python -m pip install -r requirements.txt
 ```
 
-O Ollama também precisa estar instalado no computador e o modelo precisa existir:
+Configure a chave da Groq no arquivo `.env`:
 
-```bash
-ollama list
-```
-
-O projeto usa:
-
-```text
-llama3.2:1b
+```dotenv
+GROQ_API_KEY=sua-chave
 ```
 
 ## Iniciar o backend
@@ -99,7 +93,7 @@ Esse IP pode mudar após reiniciar o roteador ou o computador.
 | `GET` | `/health` | Confirma que a API está ativa. |
 | `GET` | `/memorias` | Lista as memórias essenciais. |
 | `DELETE` | `/memorias/{chave}` | Apaga uma memória específica. |
-| `POST` | `/chat?pergunta=...` | Envia uma mensagem para a Sky. |
+| `POST` | `/chat?pergunta=...` | Envia uma mensagem para o Scum usando somente a Groq. |
 
 Exemplo de teste:
 
@@ -109,7 +103,7 @@ curl http://127.0.0.1:8000/health
 
 ## Memória essencial
 
-A Sky separa duas formas de informação:
+O Scum separa duas formas de informação:
 
 - **Histórico recente:** últimas conversas, usadas para manter continuidade.
 - **Memórias essenciais:** fatos importantes guardados no banco.
@@ -146,8 +140,8 @@ Os testes usam um banco temporário e não modificam `memoria.db`.
 
 ## Limitações atuais
 
-- O modelo executa no PC; o celular ainda depende da rede local.
-- O modelo `llama3.2:1b` é pequeno e pode gerar respostas confusas.
+- O celular ainda depende da rede local para acessar o backend.
+- Sem acesso à Groq, o chat retorna uma mensagem curta de indisponibilidade.
 - A extração de memória usa regras simples e não entende qualquer frase.
 - O backend ainda não possui autenticação ou múltiplos usuários.
-- A LLM ainda não funciona diretamente no celular.
+- A LLM não funciona diretamente no celular.
