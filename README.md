@@ -23,10 +23,14 @@ sky-companion/
 │   ├── main.py
 │   └── memory.py
 ├── tests/
+│   ├── test_assistant.py
+│   ├── test_config.py
+│   ├── test_main.py
 │   └── test_memory.py
+├── .env.example
+├── .gitignore
 ├── api.py
 ├── chat.py
-├── memoria.db
 ├── requirements.txt
 └── README.md
 ```
@@ -41,15 +45,18 @@ sky-companion/
 | `app/memory.py` | Extração, gravação, consulta, atualização e esquecimento de memórias. |
 | `app/assistant.py` | Comunicação exclusiva com a Groq e geração de respostas. |
 | `app/main.py` | Rotas FastAPI e coordenação das partes do backend. |
-| `tests/test_memory.py` | Testes automatizados da memória. |
+| `tests/test_assistant.py` | Testes da integração com a Groq, proteção para consultas em tempo real e contexto de personalidade. |
+| `tests/test_config.py` | Testes das configurações do modelo e das regras do prompt de sistema. |
+| `tests/test_main.py` | Testes das rotas de chat e saúde da API. |
+| `tests/test_memory.py` | Testes de extração, seleção, atualização e exclusão de memórias e histórico. |
 
 ## Preparação
 
 Ative o ambiente virtual:
 
 ```bash
-cd /home/w/sky-companion
-source venv/bin/activate
+cd ~/sky-companion
+source .venv/bin/activate
 ```
 
 Instale as dependências, se necessário:
@@ -67,8 +74,8 @@ GROQ_API_KEY=sua-chave
 ## Iniciar o backend
 
 ```bash
-cd /home/w/sky-companion
-source venv/bin/activate
+cd ~/sky-companion
+source .venv/bin/activate
 python -m uvicorn api:app --host 0.0.0.0 --port 8000
 ```
 
@@ -131,8 +138,8 @@ Dados sensíveis, como senha, token, CPF, cartão, CVV e PIN, não devem ser gua
 ## Executar os testes
 
 ```bash
-cd /home/w/sky-companion
-source venv/bin/activate
+cd ~/sky-companion
+source .venv/bin/activate
 python -m unittest discover -s tests -v
 ```
 
