@@ -152,3 +152,7 @@ Os testes usam um banco temporário e não modificam `memoria.db`.
 - A extração de memória usa regras simples e não entende qualquer frase.
 - O backend ainda não possui autenticação ou múltiplos usuários.
 - A LLM não funciona diretamente no celular.
+
+## Licença
+
+Este projeto está distribuído sob a licença MIT. Consulte o arquivo [LICENSE](LICENSE) para mais informações.
