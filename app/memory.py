@@ -276,10 +276,56 @@ def limitar_historico_por_caracteres(
     caracteres_usados = 0
 
     for indice in range(len(historico) - 2, -1, -2):
-        par = historico[indice:indice + 2]
+        par = [
+            {
+                **mensagem,
+                "content": str(mensagem.get("content", "")).strip(),
+            }
+            for mensagem in historico[indice:indice + 2]
+        ]
+
+        if len(par) != 2 or any(not mensagem["content"] for mensagem in par):
+            continue
+
         custo = sum(len(mensagem["content"]) for mensagem in par)
 
         if caracteres_usados + custo > limite:
+            if not pares_selecionados and limite >= 2:
+                orcamento_usuario = min(
+                    len(par[0]["content"]),
+                    max(1, limite // 2),
+                )
+                orcamento_assistente = min(
+                    len(par[1]["content"]),
+                    limite - orcamento_usuario,
+                )
+                sobra = limite - orcamento_usuario - orcamento_assistente
+
+                if sobra:
+                    acrescimo_assistente = min(
+                        sobra,
+                        len(par[1]["content"]) - orcamento_assistente,
+                    )
+                    orcamento_assistente += acrescimo_assistente
+                    sobra -= acrescimo_assistente
+                    orcamento_usuario += min(
+                        sobra,
+                        len(par[0]["content"]) - orcamento_usuario,
+                    )
+
+                if orcamento_usuario and orcamento_assistente:
+                    pares_selecionados.append(
+                        [
+                            {
+                                **par[0],
+                                "content": par[0]["content"][-orcamento_usuario:],
+                            },
+                            {
+                                **par[1],
+                                "content": par[1]["content"][-orcamento_assistente:],
+                            },
+                        ]
+                    )
             break
 
         pares_selecionados.append(par)
@@ -382,7 +428,7 @@ def selecionar_historico(
 
     tokens = extrair_tokens_relevantes(pergunta)
 
-    selecionado = []
+    pares = []
 
     for indice in range(0, len(historico) - 1, 2):
         mensagem_usuario = historico[indice]
@@ -390,6 +436,15 @@ def selecionar_historico(
 
         if mensagem_usuario.get("role") != "user":
             continue
+
+        pares.append((indice, mensagem_usuario, mensagem_assistente))
+
+    if not pares:
+        return []
+
+    indices_selecionados = {pares[-1][0]}
+
+    for indice, mensagem_usuario, _ in pares[:-1]:
 
         tokens_usuario = extrair_tokens_relevantes(
             mensagem_usuario.get("content", "")
@@ -400,6 +455,12 @@ def selecionar_historico(
             and tokens != tokens_usuario
             and tokens.intersection(tokens_usuario)
         ):
+            indices_selecionados.add(indice)
+
+    selecionado = []
+
+    for indice, mensagem_usuario, mensagem_assistente in pares:
+        if indice in indices_selecionados:
             selecionado.extend((mensagem_usuario, mensagem_assistente))
 
     return selecionado

@@ -8,6 +8,7 @@ from app.assistant import (
     gerar_resposta,
     pergunta_exige_dados_em_tempo_real,
 )
+from app.config import SYSTEM_PROMPT
 
 
 class RealTimeProtectionTests(unittest.TestCase):
@@ -85,6 +86,9 @@ class GroqOnlyTests(unittest.TestCase):
         self.assertEqual(desempenho["modelo"], "openai/gpt-oss-20b")
         self.assertEqual(desempenho["tokens_prompt"], 12)
         self.assertEqual(desempenho["tokens_gerados"], 5)
+        chamada = mock_groq.return_value.chat.completions.create.call_args
+        self.assertEqual(chamada.kwargs["temperature"], 0.65)
+        self.assertEqual(chamada.kwargs["max_tokens"], 180)
 
     @patch("app.assistant.GROQ_API_KEY", "")
     @patch("app.assistant.Groq")
@@ -124,6 +128,40 @@ class GroqOnlyTests(unittest.TestCase):
 
 
 class PersonalityContextTests(unittest.TestCase):
+    @patch("app.assistant.GROQ_API_KEY", "chave-de-teste")
+    @patch("app.assistant.Groq")
+    def test_monta_sistema_memorias_historico_e_pergunta(self, mock_groq):
+        resposta_groq = MagicMock()
+        resposta_groq.choices[0].message.content = "Resposta"
+        mock_groq.return_value.chat.completions.create.return_value = resposta_groq
+        memorias = [
+            {
+                "categoria": "preferencia",
+                "chave": "estilo_de_resposta",
+                "valor": "direto",
+            }
+        ]
+        historico = [
+            {"role": "user", "content": "Mensagem anterior"},
+            {"role": "assistant", "content": "Resposta anterior"},
+        ]
+
+        gerar_resposta("E agora?", memorias, historico)
+
+        chamada = mock_groq.return_value.chat.completions.create.call_args
+        mensagens = chamada.kwargs["messages"]
+        self.assertEqual(
+            [mensagem["role"] for mensagem in mensagens],
+            ["system", "system", "user", "assistant", "user"],
+        )
+        self.assertEqual(mensagens[0]["content"], SYSTEM_PROMPT)
+        self.assertIn("estilo de resposta: direto", mensagens[1]["content"])
+        self.assertEqual(mensagens[2:4], historico)
+        self.assertEqual(
+            mensagens[4],
+            {"role": "user", "content": "E agora?"},
+        )
+
     @patch("app.assistant.GROQ_API_KEY", "chave-de-teste")
     @patch("app.assistant.Groq")
     def test_sem_memoria_nao_envia_lore_ou_nome_do_usuario(self, mock_groq):

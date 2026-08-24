@@ -109,7 +109,7 @@ def _gerar_resposta_groq(
     resposta = Groq(api_key=GROQ_API_KEY).chat.completions.create(
         model=GROQ_MODEL,
         messages=messages,
-        temperature=0.2,
+        temperature=0.65,
         max_tokens=MAX_OUTPUT_TOKENS,
     )
     total_ms = round((time.perf_counter_ns() - inicio) / 1_000_000, 3)

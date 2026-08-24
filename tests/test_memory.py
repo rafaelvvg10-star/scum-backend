@@ -232,7 +232,46 @@ class MemoryTests(unittest.TestCase):
             historico,
         )
 
-        self.assertEqual(resultado, historico[:2])
+        self.assertEqual(resultado, historico)
+
+    def test_inclui_ultimo_turno_sem_sobreposicao(self):
+        historico = [
+            {"role": "user", "content": "Explique uma API."},
+            {"role": "assistant", "content": "Uma API conecta sistemas."},
+        ]
+
+        for pergunta in ("e aí?", "suave?", "e você?", "por quê?"):
+            with self.subTest(pergunta=pergunta):
+                self.assertEqual(
+                    selecionar_historico(pergunta, historico),
+                    historico,
+                )
+
+    def test_nao_duplica_ultimo_turno_relevante(self):
+        historico = [
+            {"role": "user", "content": "Falamos sobre música."},
+            {"role": "assistant", "content": "Sim, sobre rock."},
+        ]
+
+        resultado = selecionar_historico("E a música?", historico)
+
+        self.assertEqual(resultado, historico)
+        self.assertEqual(len(resultado), 2)
+
+    def test_preserva_ordem_de_par_antigo_relevante_e_ultimo(self):
+        historico = [
+            {"role": "user", "content": "Meu computador está travando."},
+            {"role": "assistant", "content": "Vamos verificar a memória."},
+            {"role": "user", "content": "Também ouvi uma música."},
+            {"role": "assistant", "content": "Certo."},
+        ]
+
+        resultado = selecionar_historico(
+            "Por que o computador trava?",
+            historico,
+        )
+
+        self.assertEqual(resultado, historico)
 
     def test_limita_historico_priorizando_par_mais_recente(self):
         par_mais_recente = [
@@ -261,23 +300,60 @@ class MemoryTests(unittest.TestCase):
 
         self.assertEqual(resultado, par_mais_recente)
 
-    def test_nao_corta_par_de_historico(self):
+    def test_mantem_ultimo_par_menor_que_limite(self):
+        ultimo_par = [
+            {"role": "user", "content": "p" * 250},
+            {"role": "assistant", "content": "r" * 250},
+        ]
+
+        resultado = limitar_historico_por_caracteres(ultimo_par, 600)
+
+        self.assertEqual(resultado, ultimo_par)
+
+    def test_trunca_ultimo_par_maior_que_600_preservando_papeis(self):
         historico = [
             {
                 "role": "user",
-                "content": "p" * 60,
+                "content": "inicio-usuario-" + "u" * 700,
             },
             {
                 "role": "assistant",
-                "content": "r" * 60,
+                "content": "inicio-assistente-" + "a" * 700,
             },
         ]
 
-        resultado = limitar_historico_por_caracteres(historico, 100)
+        resultado = limitar_historico_por_caracteres(historico, 600)
 
-        self.assertEqual(resultado, [])
+        self.assertEqual(
+            [mensagem["role"] for mensagem in resultado],
+            ["user", "assistant"],
+        )
+        self.assertEqual(resultado[0]["content"], "u" * 300)
+        self.assertEqual(resultado[1]["content"], "a" * 300)
+        self.assertEqual(
+            sum(len(mensagem["content"]) for mensagem in resultado),
+            600,
+        )
+        self.assertTrue(all(mensagem["content"] for mensagem in resultado))
 
-    def test_ignora_historico_com_mesma_pergunta(self):
+    def test_descarta_pares_antigos_antes_do_mais_recente(self):
+        par_antigo = [
+            {"role": "user", "content": "u" * 100},
+            {"role": "assistant", "content": "a" * 100},
+        ]
+        par_recente = [
+            {"role": "user", "content": "p" * 250},
+            {"role": "assistant", "content": "r" * 250},
+        ]
+
+        resultado = limitar_historico_por_caracteres(
+            [*par_antigo, *par_recente],
+            600,
+        )
+
+        self.assertEqual(resultado, par_recente)
+
+    def test_inclui_ultimo_turno_com_mesma_pergunta(self):
         historico = [
             {
                 "role": "user",
@@ -294,9 +370,9 @@ class MemoryTests(unittest.TestCase):
             historico,
         )
 
-        self.assertEqual(resultado, [])
+        self.assertEqual(resultado, historico)
 
-    def test_ignora_historico_sem_relacao(self):
+    def test_mantem_apenas_ultimo_historico_sem_relacao(self):
         historico = [
             {
                 "role": "user",
@@ -321,7 +397,7 @@ class MemoryTests(unittest.TestCase):
             historico,
         )
 
-        self.assertEqual(resultado, [])
+        self.assertEqual(resultado, historico[-2:])
 
     def test_atualiza_memoria_existente(self):
         salvar_fatos(
