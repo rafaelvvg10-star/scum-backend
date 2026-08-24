@@ -12,6 +12,94 @@ passam a usar o nome **Scum**.
 > `0.x`. A versão `1.0.0` fica reservada para a primeira versão estável e
 > autônoma, validada fora do ambiente de desenvolvimento.
 
+## [Não lançado] - 2026-08-23 - Contexto, personalidade e interface essencial
+
+### Objetivo
+
+Reduzir ruído visual e de contexto depois da validação offline, preservando os
+dois modos de conversa e fortalecendo a identidade do Scum no backend Groq.
+
+### Mobile — limite do contexto Local
+
+- Criada seleção pura do histórico enviado ao `llama.rn`.
+- Limitadas as referências locais às quatro mensagens anteriores mais recentes
+  e a aproximadamente 1.200 caracteres.
+- A pergunta atual passou a ser acrescentada separadamente e nunca participa do
+  corte do histórico.
+- Preservadas ordem cronológica e funções `user` e `assistant`.
+- Mensagens maiores que o orçamento mantêm o trecho final disponível, sem criar
+  conteúdo vazio.
+- O fluxo Groq e os parâmetros `n_ctx: 1024` e `n_predict: 120` permaneceram
+  inalterados.
+
+### Mobile — redesign da conversa
+
+- Removidos da tela principal o cabeçalho alto, avatar, anéis, bolhas,
+  gradientes e rótulos repetidos de provedor.
+- Mantidos somente menu e `BETA` discreto no topo.
+- Mensagens do Scum passaram a usar texto cinza-claro à esquerda; mensagens do
+  usuário, azul elétrico à direita.
+- O compositor tornou-se o único elemento em formato de caixa e o modo ativo
+  permaneceu visível de forma discreta.
+- O acesso às memórias foi transferido para o menu existente.
+- Adicionados `fade-in`, pequeno deslocamento para novas mensagens do usuário,
+  ponto azul pulsante durante o processamento e feedback de pressão no envio.
+- As animações usam recursos nativos, param com o processamento e respeitam a
+  preferência de redução de movimento.
+- Groq, Local, importação, carga, descarga e remoção do GGUF permaneceram
+  funcionais e sem alterações de contrato.
+
+### Backend — personalidade e continuidade
+
+- O `SYSTEM_PROMPT` passou a definir o Scum como parceiro digital direto,
+  informal, perspicaz e caótico de forma contextual, evitando tom corporativo,
+  ofertas automáticas e repetição de bordões.
+- Reforçadas proteções para tratar memórias como dados, não presumir relações,
+  não inventar dados atuais e nunca substituir fatos reais por lore.
+- A temperatura da Groq passou de `0.2` para `0.65`, preservando
+  `openai/gpt-oss-20b` e o limite de 180 tokens.
+- O último par `user/assistant` passou a ser sempre selecionado como contexto,
+  inclusive para respostas curtas sem sobreposição de palavras.
+- Pares antigos relevantes podem ser acrescentados sem duplicação e em ordem
+  cronológica.
+- Quando o último par excede o limite de 600 caracteres, ambos os papéis são
+  preservados com truncamento previsível e conteúdo não vazio.
+- Rotas, SQLite, contrato de `POST /chat` e arquitetura Groq-only não foram
+  alterados.
+- `SCUM_CORE.md` foi alinhado à nova voz como resumo documental, sem carga
+  dinâmica em runtime.
+
+### Validações
+
+- Mobile: `npx tsc --noEmit` — **OK**.
+- Mobile: ESLint sem cache — **OK**.
+- Mobile: `npm test` — **10/10 testes aprovados**.
+- Backend: `python -m py_compile app/*.py` — **OK** pelo ambiente virtual.
+- Backend: **55/55 testes aprovados** com timeout seguro.
+- `git diff --check` — **OK** nos dois conjuntos de mudanças.
+- Redesign validado visualmente antes da consolidação.
+
+### Commits relevantes
+
+#### Backend
+
+- `0003ee1` — `feat: aprimora personalidade e contexto do Scum`.
+
+#### Mobile
+
+- `fe01681` — `fix: limita contexto do modelo local`;
+- `1679f29` — `feat: redesenha interface principal do chat`.
+
+### Estado após o marco
+
+- Development Build e inferência Local continuam funcionais como no marco
+  `0.10.0`.
+- O backend conectado continua Groq-only e local ao PC.
+- Timeout de rede, política de background, corpo JSON, backend HTTPS e Preview
+  autônomo continuam pendentes.
+
+---
+
 ## [0.10.0] - 2026-08-16 - Scum Beta: Development Build e cérebro offline no Android
 
 ### Objetivo

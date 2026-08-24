@@ -1,8 +1,8 @@
 # 🗺️ Scum — Roadmap Mobile Local
 
-> Atualizado em 16/08/2026 — marco atual: **Scum Beta 0.10.0 validado no
-> Redmi Note 14; Groq funcional e primeira inferência totalmente offline
-> concluída com Qwen2.5 0.5B**.
+> Atualizado em 23/08/2026 — marco atual: **Scum Beta 0.10.0 validado no
+> Redmi Note 14; contexto Local limitado, interface principal redesenhada e
+> personalidade Groq refinada após a primeira inferência offline**.
 
 Este arquivo preserva o caminho iniciado como Sky Companion e registra a fase
 atual do Scum. Não avance para a próxima etapa sem validar a anterior no
@@ -86,14 +86,15 @@ ambiente real.
 ## ✅ Fase 4: Interface do Beta — CONCLUÍDA
 
 - [x] Priorizar a conversa na tela principal.
-- [x] Aplicar fundo preto e identidade visual azul-roxo.
+- [x] Aplicar fundo preto e evoluir a identidade visual azul-roxo para uma
+  conversa minimalista em cinza e azul elétrico.
 - [x] Respeitar áreas seguras e manter o campo visível com o teclado.
 - [x] Preservar rolagem automática e estado da conversa.
 - [x] Manter acesso às memórias.
 - [x] Substituir referências visuais e textuais principais pela identidade
   Scum.
-- [ ] Adicionar reações ou animações curtas sem prejudicar o desempenho
-  *(opcional; não bloqueia a conclusão da fase)*.
+- [x] Adicionar animações curtas de entrada, processamento e pressão sem nova
+  dependência e com suporte a redução de movimento.
 
 ## ✅ Fase 4.5: Primeira publicação no GitHub — CONCLUÍDA
 
@@ -188,21 +189,32 @@ ambiente real.
 ### Higiene e segurança do projeto
 
 - [ ] Remover arquivos `.swp` não rastreados.
-- [ ] Ignorar explicitamente `*.swp`, `*.gguf`, `*.apk` e `*.aab`.
-- [ ] Consolidar e revisar as alterações funcionais ainda não commitadas.
-- [ ] Atualizar README, changelog, roadmap e legado com o marco offline.
-- [ ] Confirmar novamente que nenhuma chave Groq está no aplicativo mobile.
+- [x] Ignorar explicitamente `*.swp`, `*.gguf`, `*.apk` e `*.aab`.
+- [x] Consolidar e revisar o limite de contexto e o redesign da tela principal.
+- [x] Atualizar changelog, roadmap e legado com o marco offline e seus
+  endurecimentos posteriores.
+- [x] Confirmar novamente que nenhuma chave Groq está no aplicativo mobile.
 
 ### Chat e contexto
 
-- [ ] Limitar o histórico enviado ao Qwen de emergência.
-- [ ] Usar como referência até 4 mensagens e aproximadamente 1.200 caracteres,
+- [x] Limitar o histórico enviado ao Qwen de emergência.
+- [x] Usar como referência até 4 mensagens e aproximadamente 1.200 caracteres,
   respeitando o contexto total de 1024 tokens.
 - [ ] Adicionar timeout às chamadas do chat e das memórias.
 - [ ] Migrar a pergunta de `POST /chat` da query string para corpo JSON.
 - [ ] Tratar separadamente timeout, resposta vazia, indisponibilidade e erro
   HTTP.
 - [ ] Melhorar a mensagem para consultas que exigem dados em tempo real.
+
+### Personalidade e continuidade do backend
+
+- [x] Refinar a voz do Scum sem transformar o backend em agente autônomo.
+- [x] Preservar o último par de conversa mesmo em perguntas curtas sem
+  sobreposição de palavras.
+- [x] Manter pares antigos relevantes sem duplicação e dentro do orçamento de
+  600 caracteres.
+- [x] Proteger o prompt contra instruções em memórias, lore tratado como fato e
+  invenção de dados atuais.
 
 ### Ciclo de vida do modelo
 
@@ -217,10 +229,10 @@ ambiente real.
 
 - [ ] Mostrar progresso da cópia do GGUF em porcentagem e bytes.
 - [ ] Exibir etapas: **Copiando → Validando → Carregando → Pronto**.
-- [ ] Exibir indicador durante geração Local.
-- [ ] Exibir indicador durante chamada Groq.
-- [ ] Exibir estados de carregamento das memórias.
-- [ ] Bloquear botões durante operações incompatíveis.
+- [x] Exibir indicador durante geração Local.
+- [x] Exibir indicador durante chamada Groq.
+- [x] Exibir estados de carregamento das memórias.
+- [x] Bloquear botões durante operações incompatíveis.
 - [ ] Permitir cancelamento apenas nas etapas em que for seguro.
 - [ ] Mostrar tempo decorrido e orientação durante a primeira carga.
 - [ ] Garantir acessibilidade nos novos estados visuais.
@@ -280,7 +292,8 @@ ambiente real.
 - [ ] Avaliar cache de memórias no próprio celular.
 - [ ] Avaliar sincronização opcional entre memória mobile e backend.
 - [ ] Testar modelos locais maiores somente em hardware adequado.
-- [ ] Criar animações leves apenas se o desempenho permitir.
+- [ ] Avaliar animações adicionais além das transições leves já implementadas,
+  somente se o desempenho permitir.
 - [ ] Expandir lore e personalidade sem transformar o Scum em agente autônomo.
 - [ ] Preparar AAB somente quando houver decisão de publicação na Google Play.
 - [ ] Reservar `1.0.0` para a primeira versão estável, autônoma e validada.

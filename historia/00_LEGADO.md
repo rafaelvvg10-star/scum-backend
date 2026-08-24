@@ -10,6 +10,42 @@ nome **Scum**.
 
 ---
 
+### [Depois do 0.10.0 — 23/08/2026] — Menos carcaça, mais conversa
+
+Depois de provar que conseguia pensar sem internet, o Scum precisava aprender a
+carregar menos ruído e ocupar menos espaço na própria tela.
+
+O pequeno Qwen de emergência ganhou um limite explícito de contexto. Em vez de
+receber a conversa inteira até se perder dentro de 1024 tokens, passou a usar no
+máximo quatro mensagens anteriores e aproximadamente 1.200 caracteres, sempre
+preservando a pergunta atual. A mudança não deixou o modelo mais inteligente;
+apenas parou de entregar a ele uma mochila maior que o próprio cérebro.
+
+A interface também abandonou a aparência de painel de controle. Avatar, anéis,
+cabeçalho alto, bolhas e gradientes saíram da conversa. Restaram fundo preto,
+texto, menu, um `BETA` discreto e o compositor. Groq, Local, memórias e o ritual
+do GGUF continuaram no mesmo lugar funcional, agora escondidos no menu em vez
+de disputar atenção com o diálogo.
+
+No backend, a personalidade deixou de ser apenas uma lista curta de traços. O
+Scum passou a ter uma voz mais definida: direto, informal, ácido quando o
+contexto permite e responsável quando o assunto exige. Memórias continuam sendo
+dados, lore continua sendo ficção e falta de informação não pode ser coberta por
+uma piada bonita.
+
+A continuidade também ficou menos frágil. O último turno agora acompanha a
+próxima pergunta mesmo quando ela é curta — “e aí?”, “e você?”, “por quê?” — e
+não repete palavras suficientes para vencer um filtro de relevância. Se o par
+mais recente for grande demais, ele é reduzido sem apagar os papéis de usuário e
+assistente nem romper o orçamento de contexto.
+
+Foi uma etapa sem novo cérebro, nova nuvem ou promessa de autonomia.
+
+O projeto apenas aprendeu uma coisa difícil: presença não é encher a tela nem o
+prompt. Às vezes é saber o que retirar sem amputar a memória da criatura.
+
+---
+
 ### [0.10.0 — 16/08/2026] — A criatura respondeu sem internet
 
 O plano parecia simples: colocar um cérebro pequeno dentro do celular.
