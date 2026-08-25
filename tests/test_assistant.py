@@ -1,5 +1,6 @@
 import sys
 import unittest
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 sys.modules.setdefault("groq", MagicMock())
@@ -75,6 +76,7 @@ class GroqOnlyTests(unittest.TestCase):
     def test_responde_via_groq(self, mock_groq):
         resposta_groq = MagicMock()
         resposta_groq.choices[0].message.content = "Resposta da Groq"
+        resposta_groq.choices[0].finish_reason = "stop"
         resposta_groq.usage.prompt_tokens = 12
         resposta_groq.usage.completion_tokens = 5
         mock_groq.return_value.chat.completions.create.return_value = resposta_groq
@@ -86,9 +88,31 @@ class GroqOnlyTests(unittest.TestCase):
         self.assertEqual(desempenho["modelo"], "openai/gpt-oss-20b")
         self.assertEqual(desempenho["tokens_prompt"], 12)
         self.assertEqual(desempenho["tokens_gerados"], 5)
+        self.assertEqual(desempenho["finish_reason"], "stop")
         chamada = mock_groq.return_value.chat.completions.create.call_args
+        self.assertEqual(chamada.kwargs["model"], "openai/gpt-oss-20b")
         self.assertEqual(chamada.kwargs["temperature"], 0.65)
-        self.assertEqual(chamada.kwargs["max_tokens"], 180)
+        self.assertEqual(chamada.kwargs["max_completion_tokens"], 512)
+        self.assertEqual(chamada.kwargs["reasoning_effort"], "low")
+        self.assertNotIn("max_tokens", chamada.kwargs)
+
+    @patch("app.assistant.GROQ_API_KEY", "chave-de-teste")
+    @patch("app.assistant.Groq")
+    def test_finish_reason_ausente_nao_quebra_resposta(self, mock_groq):
+        resposta_groq = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content="Resposta completa"),
+                )
+            ],
+            usage=None,
+        )
+        mock_groq.return_value.chat.completions.create.return_value = resposta_groq
+
+        resposta, desempenho, _ = gerar_resposta("Explique Python", [], [])
+
+        self.assertEqual(resposta, "Resposta completa")
+        self.assertIsNone(desempenho["finish_reason"])
 
     @patch("app.assistant.GROQ_API_KEY", "")
     @patch("app.assistant.Groq")

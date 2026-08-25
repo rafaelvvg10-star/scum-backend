@@ -110,10 +110,12 @@ def _gerar_resposta_groq(
         model=GROQ_MODEL,
         messages=messages,
         temperature=0.65,
-        max_tokens=MAX_OUTPUT_TOKENS,
+        max_completion_tokens=MAX_OUTPUT_TOKENS,
+        reasoning_effort="low",
     )
     total_ms = round((time.perf_counter_ns() - inicio) / 1_000_000, 3)
-    texto = _validar_texto_resposta(resposta.choices[0].message.content)
+    escolha = resposta.choices[0]
+    texto = _validar_texto_resposta(escolha.message.content)
     uso = getattr(resposta, "usage", None)
 
     desempenho = {
@@ -124,6 +126,7 @@ def _gerar_resposta_groq(
         "tokens_gerados": _ler_inteiro_opcional(uso, "completion_tokens"),
         "tempo_geracao_ms": None,
         "tokens_por_segundo": None,
+        "finish_reason": _ler_texto_opcional(escolha, "finish_reason"),
     }
 
     return texto, desempenho, contexto
@@ -155,6 +158,15 @@ def _ler_inteiro_opcional(resposta: Any, campo: str) -> int | None:
         return None
 
     return int(valor)
+
+
+def _ler_texto_opcional(resposta: Any, campo: str) -> str | None:
+    valor = _ler_campo(resposta, campo)
+
+    if not isinstance(valor, str) or not valor.strip():
+        return None
+
+    return valor.strip()
 
 
 def _ler_campo(resposta: Any, campo: str) -> Any:

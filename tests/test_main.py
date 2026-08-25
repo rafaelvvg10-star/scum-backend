@@ -30,6 +30,7 @@ class ChatEndpointTests(unittest.TestCase):
                 "tokens_gerados": 3,
                 "tempo_geracao_ms": None,
                 "tokens_por_segundo": None,
+                "finish_reason": "stop",
             },
             {},
         )
@@ -40,6 +41,7 @@ class ChatEndpointTests(unittest.TestCase):
         self.assertEqual(corpo["resposta"], "Resposta válida")
         self.assertEqual(corpo["provedor"], "groq")
         self.assertEqual(corpo["modelo"], "openai/gpt-oss-20b")
+        self.assertEqual(corpo["desempenho"]["finish_reason"], "stop")
         self.assertIn(
             "provedor=groq modelo=openai/gpt-oss-20b",
             logs.output[0],
