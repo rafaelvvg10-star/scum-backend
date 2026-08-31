@@ -1,6 +1,6 @@
 # Scum — Backend
 
-Backend do Scum. Ele recebe mensagens do aplicativo mobile, consulta a Groq, mantém o histórico de conversa e guarda memórias essenciais em SQLite.
+Backend do Scum. Ele recebe mensagens do aplicativo mobile, consulta a Groq, mantém o histórico de conversa e guarda memórias essenciais em SQLite local ou Turso.
 
 ## Tecnologias
 
@@ -9,6 +9,7 @@ Backend do Scum. Ele recebe mensagens do aplicativo mobile, consulta a Groq, man
 - Uvicorn
 - Groq
 - SQLite
+- Turso Serverless
 - Modelo `openai/gpt-oss-20b`
 
 ## Estrutura
@@ -18,13 +19,16 @@ sky-companion/
 ├── app/
 │   ├── __init__.py
 │   ├── assistant.py
+│   ├── auth.py
 │   ├── config.py
 │   ├── database.py
 │   ├── main.py
 │   └── memory.py
 ├── tests/
 │   ├── test_assistant.py
+│   ├── test_auth.py
 │   ├── test_config.py
+│   ├── test_database.py
 │   ├── test_main.py
 │   └── test_memory.py
 ├── .env.example
@@ -40,13 +44,16 @@ sky-companion/
 | Arquivo | Responsabilidade |
 |---|---|
 | `api.py` | Ponto de entrada compatível com o comando antigo do Uvicorn. |
-| `app/config.py` | Modelo Groq, caminho do banco, limites de contexto e personalidade do Scum. |
-| `app/database.py` | Conexão SQLite e criação das tabelas. |
+| `app/config.py` | Ambientes, banco, autenticação, modelo Groq, limites de contexto e personalidade do Scum. |
+| `app/auth.py` | Autenticação Bearer e identidade estável do dono dos dados. |
+| `app/database.py` | Adaptador de conexão SQLite/Turso e criação das tabelas. |
 | `app/memory.py` | Extração, gravação, consulta, atualização e esquecimento de memórias. |
 | `app/assistant.py` | Comunicação exclusiva com a Groq e geração de respostas. |
 | `app/main.py` | Rotas FastAPI e coordenação das partes do backend. |
 | `tests/test_assistant.py` | Testes da integração com a Groq, proteção para consultas em tempo real e contexto de personalidade. |
+| `tests/test_auth.py` | Testes da autenticação e da identidade estável. |
 | `tests/test_config.py` | Testes das configurações do modelo e das regras do prompt de sistema. |
+| `tests/test_database.py` | Testes locais do adaptador SQLite/Turso e das transações. |
 | `tests/test_main.py` | Testes das rotas de chat e saúde da API. |
 | `tests/test_memory.py` | Testes de extração, seleção, atualização e exclusão de memórias e histórico. |
 
@@ -65,11 +72,15 @@ Instale as dependências, se necessário:
 python -m pip install -r requirements.txt
 ```
 
-Configure a chave da Groq no arquivo `.env`:
+Configure o ambiente local no arquivo `.env`:
 
 ```dotenv
+SCUM_ENV=development
 GROQ_API_KEY=sua-chave
+SCUM_OWNER_ID=local
 ```
+
+Em `development` e `test`, SQLite é usado quando as duas credenciais Turso estão vazias. Para usar Turso, configure juntas `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`, além de `SCUM_API_TOKEN`. Em `production`, essas três variáveis e `SCUM_OWNER_ID` são obrigatórias; configuração incompleta interrompe a inicialização e nunca recua para SQLite. `SCUM_OWNER_ID` identifica o dono dos dados e é independente do token Bearer.
 
 ## Iniciar o backend
 
@@ -98,15 +109,17 @@ Esse IP pode mudar após reiniciar o roteador ou o computador.
 | Método | Rota | Função |
 |---|---|---|
 | `GET` | `/health` | Confirma que a API está ativa. |
-| `GET` | `/memorias` | Lista as memórias essenciais. |
-| `DELETE` | `/memorias/{chave}` | Apaga uma memória específica. |
-| `POST` | `/chat?pergunta=...` | Envia uma mensagem para o Scum usando somente a Groq. |
+| `GET` | `/memorias` | Lista as memórias essenciais; exige Bearer quando configurado. |
+| `DELETE` | `/memorias/{chave}` | Apaga uma memória específica; exige Bearer quando configurado. |
+| `POST` | `/chat?pergunta=...` | Envia uma mensagem para o Scum; exige Bearer quando configurado. |
 
 Exemplo de teste:
 
 ```bash
 curl http://127.0.0.1:8000/health
 ```
+
+Em ambientes autenticados, envie `Authorization: Bearer <SCUM_API_TOKEN>`. Saúde, documentação e OpenAPI permanecem públicos. Somente o servidor define a identidade; query, body e headers do cliente não aceitam `owner_id`.
 
 ## Memória essencial
 
@@ -150,7 +163,7 @@ Os testes usam um banco temporário e não modificam `memoria.db`.
 - O celular ainda depende da rede local para acessar o backend.
 - Sem acesso à Groq, o chat retorna uma mensagem curta de indisponibilidade.
 - A extração de memória usa regras simples e não entende qualquer frase.
-- O backend ainda não possui autenticação ou múltiplos usuários.
+- O checkpoint atual possui um único dono estável configurado no servidor; isolamento de schema por dono será uma etapa posterior.
 - A LLM não funciona diretamente no celular.
 
 ## Licença

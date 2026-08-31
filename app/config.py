@@ -1,9 +1,116 @@
 import os
+from dataclasses import dataclass, field
+from typing import Literal, Mapping, cast
 
 from dotenv import load_dotenv
 
 
 load_dotenv()
+
+Environment = Literal["development", "test", "production"]
+DatabaseBackend = Literal["sqlite", "turso"]
+VALID_ENVIRONMENTS = frozenset({"development", "test", "production"})
+LOCAL_OWNER_ID = "local"
+
+
+class ConfigurationError(RuntimeError):
+    """Indica uma configuração de execução inválida sem expor segredos."""
+
+
+@dataclass(frozen=True)
+class DatabaseConfig:
+    backend: DatabaseBackend
+    database_url: str = field(default="", repr=False)
+    auth_token: str = field(default="", repr=False)
+
+
+@dataclass(frozen=True)
+class RuntimeConfig:
+    environment: Environment
+    database: DatabaseConfig
+    api_token: str = field(default="", repr=False)
+    owner_id: str = field(default=LOCAL_OWNER_ID, repr=False)
+
+
+def load_runtime_config(environ: Mapping[str, str]) -> RuntimeConfig:
+    raw_environment = environ.get("SCUM_ENV")
+    environment_value = (
+        "development"
+        if raw_environment is None
+        else raw_environment.strip()
+    )
+
+    if environment_value not in VALID_ENVIRONMENTS:
+        raise ConfigurationError(
+            "SCUM_ENV deve ser development, test ou production."
+        )
+
+    environment = cast(Environment, environment_value)
+    database_url = environ.get("TURSO_DATABASE_URL", "").strip()
+    database_auth_token = environ.get("TURSO_AUTH_TOKEN", "").strip()
+    api_token = environ.get("SCUM_API_TOKEN", "").strip()
+    configured_owner_id = environ.get("SCUM_OWNER_ID", "").strip()
+
+    if bool(database_url) != bool(database_auth_token):
+        raise ConfigurationError(
+            "TURSO_DATABASE_URL e TURSO_AUTH_TOKEN devem ser configuradas juntas."
+        )
+
+    if environment == "production":
+        required_values = {
+            "TURSO_DATABASE_URL": database_url,
+            "TURSO_AUTH_TOKEN": database_auth_token,
+            "SCUM_API_TOKEN": api_token,
+            "SCUM_OWNER_ID": configured_owner_id,
+        }
+        missing_names = [
+            name for name, value in required_values.items() if not value
+        ]
+
+        if missing_names:
+            raise ConfigurationError(
+                "Configuração incompleta para production: "
+                + ", ".join(missing_names)
+                + "."
+            )
+
+    owner_id = configured_owner_id or LOCAL_OWNER_ID
+
+    if database_url:
+        if not api_token:
+            raise ConfigurationError(
+                "SCUM_API_TOKEN é obrigatório quando o Turso está ativo."
+            )
+
+        return RuntimeConfig(
+            environment=environment,
+            database=DatabaseConfig(
+                backend="turso",
+                database_url=database_url,
+                auth_token=database_auth_token,
+            ),
+            api_token=api_token,
+            owner_id=owner_id,
+        )
+
+    return RuntimeConfig(
+        environment=environment,
+        database=DatabaseConfig(backend="sqlite"),
+        api_token=api_token,
+        owner_id=owner_id,
+    )
+
+
+def get_runtime_config(
+    environ: Mapping[str, str] | None = None,
+) -> RuntimeConfig:
+    return load_runtime_config(os.environ if environ is None else environ)
+
+
+def get_database_config(
+    environ: Mapping[str, str] | None = None,
+) -> DatabaseConfig:
+    return get_runtime_config(environ).database
 
 GROQ_MODEL = "openai/gpt-oss-20b"
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()

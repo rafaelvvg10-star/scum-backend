@@ -1,10 +1,23 @@
 import unittest
 from unittest.mock import patch
 
-from app.main import app, conversar, health
+import httpx
+
+from app.auth import AuthContext
+from app.config import ConfigurationError, DatabaseConfig, RuntimeConfig
+from app.main import app, conversar, health, iniciar_aplicacao
 
 
 class ChatEndpointTests(unittest.TestCase):
+    @patch("app.main.iniciar_banco")
+    @patch("app.main.get_runtime_config", side_effect=ConfigurationError("incompleta"))
+    def test_startup_falha_antes_de_abrir_banco_em_config_invalida(
+        self, _config, mock_banco
+    ):
+        with self.assertRaises(ConfigurationError):
+            iniciar_aplicacao()
+        mock_banco.assert_not_called()
+
     @patch("app.main.salvar_conversa")
     @patch("app.main.buscar_historico", return_value=[])
     @patch("app.main.encontrar_memorias", return_value=[])
@@ -36,7 +49,7 @@ class ChatEndpointTests(unittest.TestCase):
         )
 
         with self.assertLogs("app.main", level="INFO") as logs:
-            corpo = conversar("O que é SQL?")
+            corpo = conversar("O que é SQL?", AuthContext(owner_id="local"))
 
         self.assertEqual(corpo["resposta"], "Resposta válida")
         self.assertEqual(corpo["provedor"], "groq")
@@ -65,6 +78,58 @@ class ChatEndpointTests(unittest.TestCase):
             corpo["modelo"],
             "openai/gpt-oss-20b",
         )
+
+
+class RouteAuthenticationTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.runtime = RuntimeConfig(
+            environment="test",
+            database=DatabaseConfig(backend="sqlite"),
+            api_token="token-api",
+            owner_id="owner-estavel",
+        )
+        self.config_patch = patch(
+            "app.auth.get_runtime_config",
+            return_value=self.runtime,
+        )
+        self.config_patch.start()
+
+    def tearDown(self):
+        self.config_patch.stop()
+
+    async def request(self, method, path, **kwargs):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            return await client.request(method, path, **kwargs)
+
+    async def test_todas_as_rotas_privadas_exigem_bearer(self):
+        requests = (
+            ("post", "/chat?pergunta=oi"),
+            ("get", "/memorias"),
+            ("delete", "/memorias/nome"),
+        )
+        for method, path in requests:
+            with self.subTest(path=path):
+                response = await self.request(method, path)
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(response.headers["www-authenticate"], "Bearer")
+
+    def test_rotas_publicas_continuam_sem_dependencia_de_auth(self):
+        public_paths = {"/health", "/docs", "/redoc", "/openapi.json"}
+        found = {route.path for route in app.routes if route.path in public_paths}
+        self.assertEqual(found, public_paths)
+        health_route = next(route for route in app.routes if route.path == "/health")
+        self.assertEqual(health_route.dependant.dependencies, [])
+
+    def test_cliente_nao_escolhe_owner(self):
+        schema = app.openapi()
+        for path in ("/chat", "/memorias", "/memorias/{chave}"):
+            parameters = schema["paths"][path][
+                "post" if path == "/chat" else "get" if path == "/memorias" else "delete"
+            ].get("parameters", [])
+            self.assertNotIn("owner_id", {item["name"] for item in parameters})
 
 
 

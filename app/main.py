@@ -1,14 +1,17 @@
 import logging
 import time
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 
 from .assistant import gerar_resposta
+from .auth import AuthContext, require_auth
 from .config import (
     GROQ_MODEL,
     HISTORY_CONTEXT_CHAR_LIMIT,
     HISTORY_LIMIT,
     MEMORY_CONTEXT_CHAR_LIMIT,
+    get_runtime_config,
 )
 from .database import conectar, iniciar_banco
 from .memory import (
@@ -34,6 +37,7 @@ logger.setLevel(logging.INFO)
 
 @app.on_event("startup")
 def iniciar_aplicacao() -> None:
+    get_runtime_config()
     iniciar_banco()
     migrar_historico_legado()
 
@@ -48,7 +52,9 @@ def health() -> dict:
 
 
 @app.get("/memorias")
-def consultar_memorias() -> dict:
+def consultar_memorias(
+    _auth: Annotated[AuthContext, Depends(require_auth)],
+) -> dict:
     memorias = listar_memorias()
 
     return {
@@ -58,14 +64,18 @@ def consultar_memorias() -> dict:
 
 
 @app.delete("/memorias/{chave}")
-def apagar_memoria(chave: str) -> dict:
+def apagar_memoria(
+    chave: str,
+    _auth: Annotated[AuthContext, Depends(require_auth)],
+) -> dict:
     with conectar() as conn:
         cursor = conn.execute(
             "DELETE FROM memorias WHERE chave = ?",
             (chave,),
         )
+        rowcount = cursor.rowcount
 
-    if cursor.rowcount == 0:
+    if rowcount == 0:
         raise HTTPException(
             status_code=404,
             detail="Memória não encontrada",
@@ -77,6 +87,7 @@ def apagar_memoria(chave: str) -> dict:
 @app.post("/chat")
 def conversar(
     pergunta: str,
+    _auth: Annotated[AuthContext, Depends(require_auth)],
 ) -> dict:
     inicio_requisicao = time.perf_counter_ns()
     pergunta = pergunta.strip()

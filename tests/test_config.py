@@ -1,6 +1,86 @@
+import itertools
 import unittest
 
-from app.config import GROQ_MODEL, MAX_OUTPUT_TOKENS, SYSTEM_PROMPT
+from app.config import (
+    GROQ_MODEL,
+    MAX_OUTPUT_TOKENS,
+    SYSTEM_PROMPT,
+    ConfigurationError,
+    load_runtime_config,
+)
+
+
+class RuntimeConfigTests(unittest.TestCase):
+    def test_ambientes_validos_e_default(self):
+        self.assertEqual(load_runtime_config({}).environment, "development")
+        for environment in ("development", "test", "production"):
+            values = {"SCUM_ENV": environment}
+            if environment == "production":
+                values.update(
+                    TURSO_DATABASE_URL="https://db.example",
+                    TURSO_AUTH_TOKEN="db-secret",
+                    SCUM_API_TOKEN="api-secret",
+                    SCUM_OWNER_ID="owner-1",
+                )
+            self.assertEqual(load_runtime_config(values).environment, environment)
+
+    def test_rejeita_ambiente_invalido(self):
+        for value in ("", " ", "staging", "Production"):
+            with self.subTest(value=value), self.assertRaises(ConfigurationError):
+                load_runtime_config({"SCUM_ENV": value})
+
+    def test_matriz_development_e_test(self):
+        for environment in ("development", "test"):
+            for url, turso, api, owner in itertools.product(
+                (False, True), repeat=4
+            ):
+                values = {"SCUM_ENV": environment}
+                if url:
+                    values["TURSO_DATABASE_URL"] = "https://db.example"
+                if turso:
+                    values["TURSO_AUTH_TOKEN"] = "db-secret"
+                if api:
+                    values["SCUM_API_TOKEN"] = "api-secret"
+                if owner:
+                    values["SCUM_OWNER_ID"] = "owner-1"
+                valid = url == turso and (not url or api)
+                with self.subTest(**values):
+                    if valid:
+                        config = load_runtime_config(values)
+                        self.assertEqual(config.database.backend, "turso" if url else "sqlite")
+                    else:
+                        with self.assertRaises(ConfigurationError):
+                            load_runtime_config(values)
+
+    def test_production_falha_fechada_em_toda_configuracao_incompleta(self):
+        names = (
+            "TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN",
+            "SCUM_API_TOKEN", "SCUM_OWNER_ID",
+        )
+        for flags in itertools.product((False, True), repeat=4):
+            values = {"SCUM_ENV": "production"}
+            for name, present in zip(names, flags):
+                if present:
+                    values[name] = "https://db.example" if name.endswith("URL") else "secret"
+            with self.subTest(flags=flags):
+                if all(flags):
+                    self.assertEqual(load_runtime_config(values).database.backend, "turso")
+                else:
+                    with self.assertRaises(ConfigurationError):
+                        load_runtime_config(values)
+
+    def test_erro_e_repr_nao_revelam_segredos(self):
+        secret = "segredo-super-secreto"
+        with self.assertRaises(ConfigurationError) as caught:
+            load_runtime_config({"TURSO_DATABASE_URL": "https://user:pass@db"})
+        self.assertNotIn("user:pass", str(caught.exception))
+        config = load_runtime_config({
+            "TURSO_DATABASE_URL": "https://user:pass@db",
+            "TURSO_AUTH_TOKEN": secret,
+            "SCUM_API_TOKEN": secret,
+        })
+        self.assertNotIn(secret, repr(config))
+        self.assertNotIn("user:pass", repr(config))
 
 
 class SystemPromptTests(unittest.TestCase):
