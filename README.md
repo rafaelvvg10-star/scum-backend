@@ -172,9 +172,42 @@ python -m unittest discover -s tests -v
 
 Os testes usam um banco temporário e não modificam `memoria.db`.
 
+## Implantação HTTPS
+
+O backend inclui um `Dockerfile` para Python 3.12, executado por usuário sem privilégios e sem depender de armazenamento persistente. O processo escuta em `0.0.0.0` e usa a variável `PORT`. `.dockerignore` exclui `.env`, bancos SQLite, Git, testes, ambientes virtuais, caches e artefatos.
+
+Plataforma recomendada para homologação: **Render Web Service**, usando o `render.yaml`. O plano Free oferece HTTPS/TLS gerenciado, logs e container, mas suspende após 15 minutos sem tráfego, pode levar cerca de um minuto para acordar, possui filesystem efêmero e limites mensais. Ele é adequado somente ao MVP/homologação; Turso mantém os dados fora do container.
+
+Cadastre no Render, sem colocar valores no repositório:
+
+```text
+SCUM_ENV
+GROQ_API_KEY
+TURSO_DATABASE_URL
+TURSO_AUTH_TOKEN
+SCUM_API_TOKEN
+SCUM_OWNER_ID
+```
+
+Use `SCUM_ENV=production`. A inicialização falha antes de atender requisições quando qualquer variável obrigatória estiver ausente e nunca recua para SQLite. O comando do container equivale a:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port "$PORT"
+```
+
+Após cadastrar credenciais Turso em um ambiente controlado, execute uma única vez:
+
+```bash
+.venv/bin/python -m scripts.check_turso
+```
+
+O script aplica migrações idempotentes, cria um dono temporário com prefixo `homologacao-`, valida acesso por nome e índice, commit e rollback, e remove somente seus próprios registros. Ele nunca remove tabelas nem imprime credenciais.
+
+Não execute chat real ou implantação sem autorização. Após a implantação, valide `/health`, os retornos 401 sem Bearer e com Bearer incorreto, acesso privado autenticado, persistência após reinício e ausência de segredos em respostas e logs antes de autorizar uma única mensagem de teste à Groq.
+
 ## Limitações atuais
 
-- O celular ainda depende da rede local para acessar o backend.
+- O modo Online depende de um backend HTTPS disponível e das credenciais embutidas na configuração pública do aplicativo.
 - Sem acesso à Groq, o chat retorna uma mensagem curta de indisponibilidade.
 - A extração de memória usa regras simples e não entende qualquer frase.
 - O backend possui identidade estável e isolamento de schema por dono; provisionamento de múltiplas credenciais ainda não faz parte desta etapa.

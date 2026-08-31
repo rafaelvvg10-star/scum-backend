@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: scum-backend
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: SCUM_ENV
+        value: production
+      - key: GROQ_API_KEY
+        sync: false
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: SCUM_API_TOKEN
+        sync: false
+      - key: SCUM_OWNER_ID
+        sync: false

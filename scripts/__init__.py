@@ -1,0 +1,1 @@
+"""Ferramentas operacionais executadas explicitamente."""

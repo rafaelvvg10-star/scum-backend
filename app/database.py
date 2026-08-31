@@ -110,9 +110,9 @@ class DatabaseConnection:
 def conectar(config: DatabaseConfig | None = None) -> DatabaseConnection:
     selected = config or get_database_config()
     if selected.backend == "turso":
-        driver = importlib.import_module("turso_serverless")
+        driver = importlib.import_module("libsql")
         raw_connection = driver.connect(
-            selected.database_url,
+            database=selected.database_url,
             auth_token=selected.auth_token,
         )
     else:

@@ -40,8 +40,10 @@ class DatabaseAdapterTests(unittest.TestCase):
                 self.assertEqual(cursor.fetchall()[1][0], 2)
                 self.assertEqual(cursor.rowcount, 2)
                 connection.executemany("INSERT", [(1,), (2,)])
-        imported.assert_called_once_with("turso_serverless")
-        driver.connect.assert_called_once_with("https://db", auth_token="secret")
+        imported.assert_called_once_with("libsql")
+        driver.connect.assert_called_once_with(
+            database="https://db", auth_token="secret"
+        )
         raw_connection.commit.assert_called_once()
         raw_connection.rollback.assert_not_called()
         raw_connection.close.assert_called_once()

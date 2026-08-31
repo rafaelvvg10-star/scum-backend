@@ -21,6 +21,7 @@ class RuntimeConfigTests(unittest.TestCase):
                     TURSO_AUTH_TOKEN="db-secret",
                     SCUM_API_TOKEN="api-secret",
                     SCUM_OWNER_ID="owner-1",
+                    GROQ_API_KEY="groq-secret",
                 )
             self.assertEqual(load_runtime_config(values).environment, environment)
 
@@ -55,9 +56,9 @@ class RuntimeConfigTests(unittest.TestCase):
     def test_production_falha_fechada_em_toda_configuracao_incompleta(self):
         names = (
             "TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN",
-            "SCUM_API_TOKEN", "SCUM_OWNER_ID",
+            "SCUM_API_TOKEN", "SCUM_OWNER_ID", "GROQ_API_KEY",
         )
-        for flags in itertools.product((False, True), repeat=4):
+        for flags in itertools.product((False, True), repeat=5):
             values = {"SCUM_ENV": "production"}
             for name, present in zip(names, flags):
                 if present:

@@ -30,6 +30,7 @@ class RuntimeConfig:
     database: DatabaseConfig
     api_token: str = field(default="", repr=False)
     owner_id: str = field(default=LOCAL_OWNER_ID, repr=False)
+    groq_api_key: str = field(default="", repr=False)
 
 
 def load_runtime_config(environ: Mapping[str, str]) -> RuntimeConfig:
@@ -50,6 +51,7 @@ def load_runtime_config(environ: Mapping[str, str]) -> RuntimeConfig:
     database_auth_token = environ.get("TURSO_AUTH_TOKEN", "").strip()
     api_token = environ.get("SCUM_API_TOKEN", "").strip()
     configured_owner_id = environ.get("SCUM_OWNER_ID", "").strip()
+    groq_api_key = environ.get("GROQ_API_KEY", "").strip()
 
     if bool(database_url) != bool(database_auth_token):
         raise ConfigurationError(
@@ -62,6 +64,7 @@ def load_runtime_config(environ: Mapping[str, str]) -> RuntimeConfig:
             "TURSO_AUTH_TOKEN": database_auth_token,
             "SCUM_API_TOKEN": api_token,
             "SCUM_OWNER_ID": configured_owner_id,
+            "GROQ_API_KEY": groq_api_key,
         }
         missing_names = [
             name for name, value in required_values.items() if not value
@@ -91,6 +94,7 @@ def load_runtime_config(environ: Mapping[str, str]) -> RuntimeConfig:
             ),
             api_token=api_token,
             owner_id=owner_id,
+            groq_api_key=groq_api_key,
         )
 
     return RuntimeConfig(
@@ -98,6 +102,7 @@ def load_runtime_config(environ: Mapping[str, str]) -> RuntimeConfig:
         database=DatabaseConfig(backend="sqlite"),
         api_token=api_token,
         owner_id=owner_id,
+        groq_api_key=groq_api_key,
     )
 
 
