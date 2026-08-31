@@ -128,26 +128,32 @@ def extrair_fatos(texto: str) -> list[tuple[str, str, str]]:
     return list(unicos.values())
 
 
-def salvar_fatos(fatos: list[tuple[str, str, str]]) -> None:
+def salvar_fatos(owner_id: str, fatos: list[tuple[str, str, str]]) -> None:
     with conectar() as conn:
         for categoria, chave, valor in fatos:
             conn.execute(
                 """
-                INSERT INTO memorias (categoria, chave, valor)
-                VALUES (?, ?, ?)
-                ON CONFLICT(chave) DO UPDATE SET
+                INSERT INTO memorias (owner_id, categoria, chave, valor)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(owner_id, chave) DO UPDATE SET
                     categoria = excluded.categoria,
                     valor = excluded.valor,
                     atualizado_em = CURRENT_TIMESTAMP
                 """,
-                (categoria, chave, valor),
+                (owner_id, categoria, chave, valor),
             )
 
 
-def listar_memorias() -> list[dict]:
+def listar_memorias(owner_id: str) -> list[dict]:
     with conectar() as conn:
         rows = conn.execute(
-            "SELECT categoria, chave, valor FROM memorias ORDER BY categoria, chave"
+            """
+            SELECT categoria, chave, valor
+            FROM memorias
+            WHERE owner_id = ?
+            ORDER BY categoria, chave
+            """,
+            (owner_id,),
         ).fetchall()
 
     return [dict(row) for row in rows]
@@ -210,37 +216,53 @@ def responder_memoria_direta(
     )
 
 
-def migrar_historico_legado() -> None:
+def migrar_historico_legado(owner_id: str) -> None:
     with conectar() as conn:
         inicio = conn.execute(
-            "SELECT valor FROM configuracoes WHERE chave = 'historico_inicio'"
+            """
+            SELECT valor FROM configuracoes
+            WHERE owner_id = ? AND chave = 'historico_inicio'
+            """,
+            (owner_id,),
         ).fetchone()
 
         if inicio is not None:
             return
 
         perguntas_antigas = conn.execute(
-            "SELECT pergunta FROM conversas ORDER BY id"
+            "SELECT pergunta FROM conversas WHERE owner_id = ? ORDER BY id",
+            (owner_id,),
         ).fetchall()
 
     for linha in perguntas_antigas:
-        salvar_fatos(extrair_fatos(linha["pergunta"]))
+        salvar_fatos(owner_id, extrair_fatos(linha["pergunta"]))
 
     with conectar() as conn:
         proximo_id = conn.execute(
-            "SELECT COALESCE(MAX(id), 0) + 1 FROM conversas"
+            """
+            SELECT COALESCE(MAX(id), 0) + 1
+            FROM conversas WHERE owner_id = ?
+            """,
+            (owner_id,),
         ).fetchone()[0]
 
         conn.execute(
-            "INSERT INTO configuracoes (chave, valor) VALUES ('historico_inicio', ?)",
-            (str(proximo_id),),
+            """
+            INSERT INTO configuracoes (owner_id, chave, valor)
+            VALUES (?, 'historico_inicio', ?)
+            """,
+            (owner_id, str(proximo_id)),
         )
 
 
-def buscar_historico(limite: int) -> list[dict]:
+def buscar_historico(owner_id: str, limite: int) -> list[dict]:
     with conectar() as conn:
         inicio = conn.execute(
-            "SELECT valor FROM configuracoes WHERE chave = 'historico_inicio'"
+            """
+            SELECT valor FROM configuracoes
+            WHERE owner_id = ? AND chave = 'historico_inicio'
+            """,
+            (owner_id,),
         ).fetchone()
 
         inicio_id = int(inicio["valor"]) if inicio else 1
@@ -249,11 +271,11 @@ def buscar_historico(limite: int) -> list[dict]:
             """
             SELECT pergunta, resposta
             FROM conversas
-            WHERE id >= ?
+            WHERE owner_id = ? AND id >= ?
             ORDER BY id DESC
             LIMIT ?
             """,
-            (inicio_id, limite),
+            (owner_id, inicio_id, limite),
         ).fetchall()
 
     mensagens = []
@@ -339,11 +361,14 @@ def limitar_historico_por_caracteres(
     return resultado
 
 
-def salvar_conversa(pergunta: str, resposta: str) -> None:
+def salvar_conversa(owner_id: str, pergunta: str, resposta: str) -> None:
     with conectar() as conn:
         conn.execute(
-            "INSERT INTO conversas (pergunta, resposta) VALUES (?, ?)",
-            (pergunta, resposta),
+            """
+            INSERT INTO conversas (owner_id, pergunta, resposta)
+            VALUES (?, ?, ?)
+            """,
+            (owner_id, pergunta, resposta),
         )
 
 
@@ -359,7 +384,7 @@ def formatar_lista_para_usuario(memorias: list[dict]) -> str:
     return f"Isto é o que lembro sobre você:\n{itens}"
 
 
-def encontrar_memorias(assunto: str) -> list[dict]:
+def encontrar_memorias(owner_id: str, assunto: str) -> list[dict]:
     tokens_ignorados = {
         "a",
         "as",
@@ -384,7 +409,7 @@ def encontrar_memorias(assunto: str) -> list[dict]:
 
     encontradas = []
 
-    for memoria in listar_memorias():
+    for memoria in listar_memorias(owner_id):
         conteudo = normalizar(
             f"{memoria['categoria']} {memoria['chave']} {memoria['valor']}"
         ).replace("_", " ")
@@ -466,30 +491,33 @@ def selecionar_historico(
     return selecionado
 
 
-def tratar_comando_de_memoria(pergunta: str) -> str | None:
+def tratar_comando_de_memoria(owner_id: str, pergunta: str) -> str | None:
     texto = normalizar(pergunta)
 
     if re.search(r"(?:o que|quais coisas).*(?:lembra|sabe).*(?:mim|meu respeito)", texto):
-        return formatar_lista_para_usuario(listar_memorias())
+        return formatar_lista_para_usuario(listar_memorias(owner_id))
 
     if re.search(r"esquec(?:a|e).*(?:tudo|todas).*(?:mim|memoria)?", texto):
         with conectar() as conn:
-            conn.execute("DELETE FROM memorias")
+            conn.execute(
+                "DELETE FROM memorias WHERE owner_id = ?",
+                (owner_id,),
+            )
 
         return "Certo. Apaguei todas as memórias essenciais sobre você."
 
     esquecer = re.search(r"esquec(?:a|e)\s+(?:que\s+)?(.+)", texto)
 
     if esquecer:
-        encontradas = encontrar_memorias(esquecer.group(1))
+        encontradas = encontrar_memorias(owner_id, esquecer.group(1))
 
         if not encontradas:
             return "Não encontrei uma memória correspondente para apagar."
 
         with conectar() as conn:
             conn.executemany(
-                "DELETE FROM memorias WHERE chave = ?",
-                [(memoria["chave"],) for memoria in encontradas],
+                "DELETE FROM memorias WHERE owner_id = ? AND chave = ?",
+                [(owner_id, memoria["chave"]) for memoria in encontradas],
             )
 
         valores = ", ".join(memoria["valor"] for memoria in encontradas)

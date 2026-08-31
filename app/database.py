@@ -4,6 +4,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any
 
 from .config import DB_PATH, DatabaseConfig, get_database_config
+from .migrations import migrate
 
 
 class DatabaseRow(Sequence[Any]):
@@ -119,36 +120,7 @@ def conectar(config: DatabaseConfig | None = None) -> DatabaseConnection:
     return DatabaseConnection(raw_connection)
 
 
-def iniciar_banco() -> None:
+def iniciar_banco(owner_id: str) -> None:
     with conectar() as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS conversas (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                pergunta TEXT NOT NULL,
-                resposta TEXT NOT NULL
-            )
-            """
-        )
-
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS memorias (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                categoria TEXT NOT NULL,
-                chave TEXT NOT NULL UNIQUE,
-                valor TEXT NOT NULL,
-                criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                atualizado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS configuracoes (
-                chave TEXT PRIMARY KEY,
-                valor TEXT NOT NULL
-            )
-            """
-        )
+        conn.execute("BEGIN")
+        migrate(conn, owner_id)

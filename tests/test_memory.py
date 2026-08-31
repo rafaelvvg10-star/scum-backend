@@ -18,6 +18,34 @@ from app.memory import (
 )
 
 
+OWNER_ID = "owner-test"
+_encontrar_memorias = encontrar_memorias
+_listar_memorias = listar_memorias
+_salvar_conversa = salvar_conversa
+_salvar_fatos = salvar_fatos
+_tratar_comando_de_memoria = tratar_comando_de_memoria
+
+
+def encontrar_memorias(assunto):
+    return _encontrar_memorias(OWNER_ID, assunto)
+
+
+def listar_memorias():
+    return _listar_memorias(OWNER_ID)
+
+
+def salvar_conversa(pergunta, resposta):
+    return _salvar_conversa(OWNER_ID, pergunta, resposta)
+
+
+def salvar_fatos(fatos):
+    return _salvar_fatos(OWNER_ID, fatos)
+
+
+def tratar_comando_de_memoria(pergunta):
+    return _tratar_comando_de_memoria(OWNER_ID, pergunta)
+
+
 class MemoryTests(unittest.TestCase):
     def setUp(self):
         self.pasta_temporaria = tempfile.TemporaryDirectory()
@@ -28,7 +56,7 @@ class MemoryTests(unittest.TestCase):
             "teste_memoria.db",
         )
 
-        database.iniciar_banco()
+        database.iniciar_banco(OWNER_ID)
 
     def tearDown(self):
         database.DB_PATH = self.caminho_original

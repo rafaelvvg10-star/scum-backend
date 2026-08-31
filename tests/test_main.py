@@ -9,6 +9,21 @@ from app.main import app, conversar, health, iniciar_aplicacao
 
 
 class ChatEndpointTests(unittest.TestCase):
+    @patch("app.main.migrar_historico_legado")
+    @patch("app.main.iniciar_banco")
+    @patch("app.main.get_runtime_config")
+    def test_startup_propaga_owner_configurado(
+        self, mock_config, mock_banco, mock_historico
+    ):
+        mock_config.return_value = RuntimeConfig(
+            environment="test",
+            database=DatabaseConfig(backend="sqlite"),
+            owner_id="owner-servidor",
+        )
+        iniciar_aplicacao()
+        mock_banco.assert_called_once_with("owner-servidor")
+        mock_historico.assert_called_once_with("owner-servidor")
+
     @patch("app.main.iniciar_banco")
     @patch("app.main.get_runtime_config", side_effect=ConfigurationError("incompleta"))
     def test_startup_falha_antes_de_abrir_banco_em_config_invalida(
@@ -63,6 +78,10 @@ class ChatEndpointTests(unittest.TestCase):
             set(mock_gerar_resposta.call_args.kwargs),
             {"pergunta", "memorias", "historico"},
         )
+        _mock_comando.assert_called_once_with("local", "O que é SQL?")
+        _mock_encontrar.assert_called_once_with("local", "O que é SQL?")
+        _mock_historico.assert_called_once()
+        self.assertEqual(_mock_historico.call_args.args[0], "local")
 
     def test_rota_modelos_foi_removida(self):
         rotas = {rota.path for rota in app.routes}

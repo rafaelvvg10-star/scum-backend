@@ -37,9 +37,9 @@ logger.setLevel(logging.INFO)
 
 @app.on_event("startup")
 def iniciar_aplicacao() -> None:
-    get_runtime_config()
-    iniciar_banco()
-    migrar_historico_legado()
+    config = get_runtime_config()
+    iniciar_banco(config.owner_id)
+    migrar_historico_legado(config.owner_id)
 
 
 @app.get("/health")
@@ -53,9 +53,9 @@ def health() -> dict:
 
 @app.get("/memorias")
 def consultar_memorias(
-    _auth: Annotated[AuthContext, Depends(require_auth)],
+    auth: Annotated[AuthContext, Depends(require_auth)],
 ) -> dict:
-    memorias = listar_memorias()
+    memorias = listar_memorias(auth.owner_id)
 
     return {
         "total": len(memorias),
@@ -66,12 +66,12 @@ def consultar_memorias(
 @app.delete("/memorias/{chave}")
 def apagar_memoria(
     chave: str,
-    _auth: Annotated[AuthContext, Depends(require_auth)],
+    auth: Annotated[AuthContext, Depends(require_auth)],
 ) -> dict:
     with conectar() as conn:
         cursor = conn.execute(
-            "DELETE FROM memorias WHERE chave = ?",
-            (chave,),
+            "DELETE FROM memorias WHERE owner_id = ? AND chave = ?",
+            (auth.owner_id, chave),
         )
         rowcount = cursor.rowcount
 
@@ -87,7 +87,7 @@ def apagar_memoria(
 @app.post("/chat")
 def conversar(
     pergunta: str,
-    _auth: Annotated[AuthContext, Depends(require_auth)],
+    auth: Annotated[AuthContext, Depends(require_auth)],
 ) -> dict:
     inicio_requisicao = time.perf_counter_ns()
     pergunta = pergunta.strip()
@@ -98,17 +98,18 @@ def conversar(
             detail="A pergunta não pode estar vazia",
         )
 
-    resposta_de_comando = tratar_comando_de_memoria(pergunta)
+    owner_id = auth.owner_id
+    resposta_de_comando = tratar_comando_de_memoria(owner_id, pergunta)
 
     if resposta_de_comando is not None:
-        salvar_conversa(pergunta, resposta_de_comando)
+        salvar_conversa(owner_id, pergunta, resposta_de_comando)
 
         resultado = {
             "pergunta": pergunta,
             "resposta": resposta_de_comando,
             "provedor": "sem_consulta",
             "modelo": None,
-            "memorias_usadas": len(listar_memorias()),
+            "memorias_usadas": len(listar_memorias(owner_id)),
             "desempenho": {
                 "provedor": "sem_consulta",
                 "modelo": None,
@@ -137,16 +138,16 @@ def conversar(
     fatos = extrair_fatos(pergunta)
 
     if fatos:
-        salvar_fatos(fatos)
+        salvar_fatos(owner_id, fatos)
 
-    memorias_encontradas = encontrar_memorias(pergunta)
+    memorias_encontradas = encontrar_memorias(owner_id, pergunta)
     resposta_memoria = responder_memoria_direta(
         pergunta,
         memorias_encontradas,
     )
 
     if resposta_memoria is not None:
-        salvar_conversa(pergunta, resposta_memoria)
+        salvar_conversa(owner_id, pergunta, resposta_memoria)
 
         resultado = {
             "pergunta": pergunta,
@@ -184,7 +185,7 @@ def conversar(
         memorias_encontradas,
         MEMORY_CONTEXT_CHAR_LIMIT,
     )
-    historico_completo = buscar_historico(HISTORY_LIMIT)
+    historico_completo = buscar_historico(owner_id, HISTORY_LIMIT)
     historico_relacionado = selecionar_historico(
         pergunta,
         historico_completo,
@@ -200,7 +201,7 @@ def conversar(
         historico=historico,
     )
 
-    salvar_conversa(pergunta, texto_resposta)
+    salvar_conversa(owner_id, pergunta, texto_resposta)
     desempenho["tempo_total_ms"] = round(
         (time.perf_counter_ns() - inicio_requisicao) / 1_000_000,
         3,

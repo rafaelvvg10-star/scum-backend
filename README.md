@@ -22,6 +22,7 @@ sky-companion/
 │   ├── auth.py
 │   ├── config.py
 │   ├── database.py
+│   ├── migrations.py
 │   ├── main.py
 │   └── memory.py
 ├── tests/
@@ -29,8 +30,10 @@ sky-companion/
 │   ├── test_auth.py
 │   ├── test_config.py
 │   ├── test_database.py
+│   ├── test_isolation.py
 │   ├── test_main.py
-│   └── test_memory.py
+│   ├── test_memory.py
+│   └── test_migrations.py
 ├── .env.example
 ├── .gitignore
 ├── api.py
@@ -47,6 +50,7 @@ sky-companion/
 | `app/config.py` | Ambientes, banco, autenticação, modelo Groq, limites de contexto e personalidade do Scum. |
 | `app/auth.py` | Autenticação Bearer e identidade estável do dono dos dados. |
 | `app/database.py` | Adaptador de conexão SQLite/Turso e criação das tabelas. |
+| `app/migrations.py` | Detecção, criação e migração transacional do schema isolado por dono. |
 | `app/memory.py` | Extração, gravação, consulta, atualização e esquecimento de memórias. |
 | `app/assistant.py` | Comunicação exclusiva com a Groq e geração de respostas. |
 | `app/main.py` | Rotas FastAPI e coordenação das partes do backend. |
@@ -56,6 +60,8 @@ sky-companion/
 | `tests/test_database.py` | Testes locais do adaptador SQLite/Turso e das transações. |
 | `tests/test_main.py` | Testes das rotas de chat e saúde da API. |
 | `tests/test_memory.py` | Testes de extração, seleção, atualização e exclusão de memórias e histórico. |
+| `tests/test_isolation.py` | Testes de isolamento de memórias, histórico e configurações por dono. |
+| `tests/test_migrations.py` | Testes da criação, migração, idempotência e rollback do schema. |
 
 ## Preparação
 
@@ -119,7 +125,7 @@ Exemplo de teste:
 curl http://127.0.0.1:8000/health
 ```
 
-Em ambientes autenticados, envie `Authorization: Bearer <SCUM_API_TOKEN>`. Saúde, documentação e OpenAPI permanecem públicos. Somente o servidor define a identidade; query, body e headers do cliente não aceitam `owner_id`.
+Em ambientes autenticados, envie `Authorization: Bearer <SCUM_API_TOKEN>`. Saúde, documentação e OpenAPI permanecem públicos. Somente o servidor define a identidade; query, body e headers do cliente não aceitam `owner_id`. Memórias, conversas e configurações são isoladas por essa identidade. Na primeira inicialização, dados do schema antigo são atribuídos ao `SCUM_OWNER_ID` configurado.
 
 ## Memória essencial
 
@@ -163,7 +169,7 @@ Os testes usam um banco temporário e não modificam `memoria.db`.
 - O celular ainda depende da rede local para acessar o backend.
 - Sem acesso à Groq, o chat retorna uma mensagem curta de indisponibilidade.
 - A extração de memória usa regras simples e não entende qualquer frase.
-- O checkpoint atual possui um único dono estável configurado no servidor; isolamento de schema por dono será uma etapa posterior.
+- O backend possui identidade estável e isolamento de schema por dono; provisionamento de múltiplas credenciais ainda não faz parte desta etapa.
 - A LLM não funciona diretamente no celular.
 
 ## Licença
