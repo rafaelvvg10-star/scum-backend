@@ -5,6 +5,7 @@ import unittest
 from app import database
 from app.auth import AuthContext
 from app.main import apagar_memoria
+from app.episodic_memory import create_episode, list_episodes
 from app.memory import (
     buscar_historico,
     listar_memorias,
@@ -56,9 +57,13 @@ class OwnerIsolationTests(unittest.TestCase):
     def test_esqueca_tudo_e_isolado(self):
         salvar_fatos("owner-a", [("fato", "um", "A")])
         salvar_fatos("owner-b", [("fato", "um", "B")])
+        create_episode("owner-a", "Ontem conversei com Hanzo no trabalho.", "Ok.")
+        create_episode("owner-b", "Ontem conversei com Ronaldo no trabalho.", "Ok.")
         tratar_comando_de_memoria("owner-a", "esqueça tudo sobre mim")
         self.assertEqual(listar_memorias("owner-a"), [])
         self.assertEqual(len(listar_memorias("owner-b")), 1)
+        self.assertEqual(list_episodes("owner-a"), [])
+        self.assertEqual(len(list_episodes("owner-b")), 1)
 
     def test_historico_e_isolado(self):
         salvar_conversa("owner-a", "A?", "A!")

@@ -38,10 +38,14 @@ class ChatEndpointTests(unittest.TestCase):
     @patch("app.main.encontrar_memorias", return_value=[])
     @patch("app.main.extrair_fatos", return_value=[])
     @patch("app.main.tratar_comando_de_memoria", return_value=None)
+    @patch("app.main.create_episode", return_value=False)
+    @patch("app.main.retrieve_episodes", return_value=[])
     @patch("app.main.gerar_resposta")
     def test_endpoint_retorna_apenas_resultado_da_groq(
         self,
         mock_gerar_resposta,
+        _mock_retrieve,
+        _mock_create_episode,
         _mock_comando,
         _mock_extrair,
         _mock_encontrar,
@@ -60,7 +64,7 @@ class ChatEndpointTests(unittest.TestCase):
                 "tokens_por_segundo": None,
                 "finish_reason": "stop",
             },
-            {},
+            {"caracteres_episodios": 0},
         )
 
         with self.assertLogs("app.main", level="INFO") as logs:
@@ -70,13 +74,16 @@ class ChatEndpointTests(unittest.TestCase):
         self.assertEqual(corpo["provedor"], "groq")
         self.assertEqual(corpo["modelo"], "openai/gpt-oss-20b")
         self.assertEqual(corpo["desempenho"]["finish_reason"], "stop")
+        self.assertEqual(corpo["episodios_usados"], 0)
+        self.assertEqual(corpo["episodios_salvos"], 0)
+        self.assertIn("caracteres_episodios", corpo["contexto"])
         self.assertIn(
             "provedor=groq modelo=openai/gpt-oss-20b",
             logs.output[0],
         )
         self.assertEqual(
             set(mock_gerar_resposta.call_args.kwargs),
-            {"pergunta", "memorias", "historico"},
+            {"pergunta", "memorias", "historico", "episodios"},
         )
         _mock_comando.assert_called_once_with("local", "O que é SQL?")
         _mock_encontrar.assert_called_once_with("local", "O que é SQL?")
@@ -128,6 +135,8 @@ class RouteAuthenticationTests(unittest.IsolatedAsyncioTestCase):
             ("post", "/chat?pergunta=oi"),
             ("get", "/memorias"),
             ("delete", "/memorias/nome"),
+            ("get", "/episodios"),
+            ("delete", "/episodios/1"),
         )
         for method, path in requests:
             with self.subTest(path=path):
@@ -144,9 +153,12 @@ class RouteAuthenticationTests(unittest.IsolatedAsyncioTestCase):
 
     def test_cliente_nao_escolhe_owner(self):
         schema = app.openapi()
-        for path in ("/chat", "/memorias", "/memorias/{chave}"):
+        for path in (
+            "/chat", "/memorias", "/memorias/{chave}",
+            "/episodios", "/episodios/{episode_id}",
+        ):
             parameters = schema["paths"][path][
-                "post" if path == "/chat" else "get" if path == "/memorias" else "delete"
+                "post" if path == "/chat" else "get" if path in {"/memorias", "/episodios"} else "delete"
             ].get("parameters", [])
             self.assertNotIn("owner_id", {item["name"] for item in parameters})
 

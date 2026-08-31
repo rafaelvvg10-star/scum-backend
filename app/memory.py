@@ -503,6 +503,18 @@ def tratar_comando_de_memoria(owner_id: str, pergunta: str) -> str | None:
                 "DELETE FROM memorias WHERE owner_id = ?",
                 (owner_id,),
             )
+            conn.execute(
+                "DELETE FROM episodio_associacoes WHERE owner_id = ?",
+                (owner_id,),
+            )
+            conn.execute(
+                "DELETE FROM episodios WHERE owner_id = ?",
+                (owner_id,),
+            )
+            conn.execute(
+                "DELETE FROM conversas WHERE owner_id = ?",
+                (owner_id,),
+            )
 
         return "Certo. Apaguei todas as memórias essenciais sobre você."
 

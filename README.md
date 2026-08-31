@@ -22,6 +22,7 @@ sky-companion/
 │   ├── auth.py
 │   ├── config.py
 │   ├── database.py
+│   ├── episodic_memory.py
 │   ├── migrations.py
 │   ├── main.py
 │   └── memory.py
@@ -30,6 +31,7 @@ sky-companion/
 │   ├── test_auth.py
 │   ├── test_config.py
 │   ├── test_database.py
+│   ├── test_episodic_memory.py
 │   ├── test_isolation.py
 │   ├── test_main.py
 │   ├── test_memory.py
@@ -50,6 +52,7 @@ sky-companion/
 | `app/config.py` | Ambientes, banco, autenticação, modelo Groq, limites de contexto e personalidade do Scum. |
 | `app/auth.py` | Autenticação Bearer e identidade estável do dono dos dados. |
 | `app/database.py` | Adaptador de conexão SQLite/Turso e criação das tabelas. |
+| `app/episodic_memory.py` | Criação, associação, ranking e contexto da memória episódica. |
 | `app/migrations.py` | Detecção, criação e migração transacional do schema isolado por dono. |
 | `app/memory.py` | Extração, gravação, consulta, atualização e esquecimento de memórias. |
 | `app/assistant.py` | Comunicação exclusiva com a Groq e geração de respostas. |
@@ -58,6 +61,7 @@ sky-companion/
 | `tests/test_auth.py` | Testes da autenticação e da identidade estável. |
 | `tests/test_config.py` | Testes das configurações do modelo e das regras do prompt de sistema. |
 | `tests/test_database.py` | Testes locais do adaptador SQLite/Turso e das transações. |
+| `tests/test_episodic_memory.py` | Testes determinísticos da memória episódica e sua recuperação. |
 | `tests/test_main.py` | Testes das rotas de chat e saúde da API. |
 | `tests/test_memory.py` | Testes de extração, seleção, atualização e exclusão de memórias e histórico. |
 | `tests/test_isolation.py` | Testes de isolamento de memórias, histórico e configurações por dono. |
@@ -153,6 +157,10 @@ Esqueça tudo sobre mim.
 ```
 
 Dados sensíveis, como senha, token, CPF, cartão, CVV e PIN, não devem ser guardados.
+
+## Memória episódica associativa
+
+Episódios são acontecimentos separados das memórias essenciais e do histórico recente. O backend extrai associações simples de pessoas e assuntos, deduplica o conteúdo e recupera no máximo três episódios por relevância, importância e recência, dentro de um orçamento próprio. Um episódio disponível não precisa ser mencionado: sem correspondência suficiente, nenhum bloco episódico é enviado ao modelo.
 
 ## Executar os testes
 

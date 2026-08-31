@@ -11,6 +11,7 @@ from .config import (
     MAX_OUTPUT_TOKENS,
     SYSTEM_PROMPT,
 )
+from .episodic_memory import episodic_context
 from .memory import texto_das_memorias
 
 
@@ -50,14 +51,19 @@ def gerar_resposta(
     pergunta: str,
     memorias: list[dict],
     historico: list[dict],
+    episodios: list[dict] | None = None,
 ) -> tuple[str, dict, dict]:
+    episodios = episodios or []
     texto_memorias = texto_das_memorias(memorias) if memorias else ""
+    texto_episodios = episodic_context(episodios)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
     ]
 
     if memorias:
         messages.append({"role": "system", "content": texto_memorias})
+    if texto_episodios:
+        messages.append({"role": "system", "content": texto_episodios})
 
     messages.extend(historico)
     messages.append({"role": "user", "content": pergunta})
@@ -68,12 +74,14 @@ def gerar_resposta(
     contexto = {
         "caracteres_sistema": len(SYSTEM_PROMPT),
         "caracteres_memorias": len(texto_memorias),
+        "caracteres_episodios": len(texto_episodios),
         "caracteres_historico": caracteres_historico,
         "mensagens_historico": len(historico),
         "caracteres_pergunta": len(pergunta),
         "caracteres_total_enviado": (
             len(SYSTEM_PROMPT)
             + len(texto_memorias)
+            + len(texto_episodios)
             + caracteres_historico
             + len(pergunta)
         ),

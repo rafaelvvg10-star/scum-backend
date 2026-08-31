@@ -4,16 +4,23 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 
-from .assistant import gerar_resposta
+from .assistant import RESPOSTA_FALHA_GERACAO, gerar_resposta
 from .auth import AuthContext, require_auth
 from .config import (
     GROQ_MODEL,
     HISTORY_CONTEXT_CHAR_LIMIT,
     HISTORY_LIMIT,
     MEMORY_CONTEXT_CHAR_LIMIT,
+    EPISODIC_CONTEXT_CHAR_LIMIT,
     get_runtime_config,
 )
 from .database import conectar, iniciar_banco
+from .episodic_memory import (
+    create_episode,
+    delete_episode,
+    list_episodes,
+    retrieve_episodes,
+)
 from .memory import (
     buscar_historico,
     encontrar_memorias,
@@ -63,6 +70,24 @@ def consultar_memorias(
     }
 
 
+@app.get("/episodios")
+def consultar_episodios(
+    auth: Annotated[AuthContext, Depends(require_auth)],
+) -> dict:
+    episodios = list_episodes(auth.owner_id)
+    return {"total": len(episodios), "episodios": episodios}
+
+
+@app.delete("/episodios/{episode_id}")
+def apagar_episodio(
+    episode_id: int,
+    auth: Annotated[AuthContext, Depends(require_auth)],
+) -> dict:
+    if not delete_episode(auth.owner_id, episode_id):
+        raise HTTPException(status_code=404, detail="Episódio não encontrado")
+    return {"apagado": episode_id}
+
+
 @app.delete("/memorias/{chave}")
 def apagar_memoria(
     chave: str,
@@ -103,6 +128,7 @@ def conversar(
 
     if resposta_de_comando is not None:
         salvar_conversa(owner_id, pergunta, resposta_de_comando)
+        episodio_salvo = create_episode(owner_id, pergunta, resposta_de_comando)
 
         resultado = {
             "pergunta": pergunta,
@@ -110,6 +136,8 @@ def conversar(
             "provedor": "sem_consulta",
             "modelo": None,
             "memorias_usadas": len(listar_memorias(owner_id)),
+            "episodios_usados": 0,
+            "episodios_salvos": int(episodio_salvo),
             "desempenho": {
                 "provedor": "sem_consulta",
                 "modelo": None,
@@ -126,6 +154,7 @@ def conversar(
             "contexto": {
                 "caracteres_sistema": 0,
                 "caracteres_memorias": 0,
+                "caracteres_episodios": 0,
                 "caracteres_historico": 0,
                 "mensagens_historico": 0,
                 "caracteres_pergunta": 0,
@@ -148,6 +177,7 @@ def conversar(
 
     if resposta_memoria is not None:
         salvar_conversa(owner_id, pergunta, resposta_memoria)
+        episodio_salvo = create_episode(owner_id, pergunta, resposta_memoria)
 
         resultado = {
             "pergunta": pergunta,
@@ -156,6 +186,8 @@ def conversar(
             "modelo": None,
             "memorias_usadas": len(memorias_encontradas),
             "memorias_salvas": len(fatos),
+            "episodios_usados": 0,
+            "episodios_salvos": int(episodio_salvo),
             "desempenho": {
                 "provedor": "sem_consulta",
                 "modelo": None,
@@ -172,6 +204,7 @@ def conversar(
             "contexto": {
                 "caracteres_sistema": 0,
                 "caracteres_memorias": 0,
+                "caracteres_episodios": 0,
                 "caracteres_historico": 0,
                 "mensagens_historico": 0,
                 "caracteres_pergunta": 0,
@@ -194,14 +227,24 @@ def conversar(
         historico_relacionado,
         HISTORY_CONTEXT_CHAR_LIMIT,
     )
+    episodios = retrieve_episodes(
+        owner_id,
+        pergunta,
+        EPISODIC_CONTEXT_CHAR_LIMIT,
+    )
 
     texto_resposta, desempenho, contexto = gerar_resposta(
         pergunta=pergunta,
         memorias=memorias,
         historico=historico,
+        episodios=episodios,
     )
 
     salvar_conversa(owner_id, pergunta, texto_resposta)
+    episodio_salvo = (
+        texto_resposta != RESPOSTA_FALHA_GERACAO
+        and create_episode(owner_id, pergunta, texto_resposta)
+    )
     desempenho["tempo_total_ms"] = round(
         (time.perf_counter_ns() - inicio_requisicao) / 1_000_000,
         3,
@@ -214,6 +257,8 @@ def conversar(
         "modelo": desempenho["modelo"],
         "memorias_usadas": len(memorias),
         "memorias_salvas": len(fatos),
+        "episodios_usados": len(episodios),
+        "episodios_salvos": int(episodio_salvo),
         "desempenho": desempenho,
         "contexto": contexto,
     }

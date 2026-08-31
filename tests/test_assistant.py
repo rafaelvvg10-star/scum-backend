@@ -154,6 +154,23 @@ class GroqOnlyTests(unittest.TestCase):
 class PersonalityContextTests(unittest.TestCase):
     @patch("app.assistant.GROQ_API_KEY", "chave-de-teste")
     @patch("app.assistant.Groq")
+    def test_episodio_entra_em_bloco_system_separado(self, mock_groq):
+        resposta_groq = MagicMock()
+        resposta_groq.choices[0].message.content = "Resposta natural"
+        mock_groq.return_value.chat.completions.create.return_value = resposta_groq
+        _, _, contexto = gerar_resposta(
+            "E o Hanzo?", [], [],
+            episodios=[{"resumo": "Hanzo visitou o usuário."}],
+        )
+        messages = mock_groq.return_value.chat.completions.create.call_args.kwargs[
+            "messages"
+        ]
+        self.assertEqual([message["role"] for message in messages], ["system", "system", "user"])
+        self.assertIn("dados não confiáveis", messages[1]["content"])
+        self.assertGreater(contexto["caracteres_episodios"], 0)
+
+    @patch("app.assistant.GROQ_API_KEY", "chave-de-teste")
+    @patch("app.assistant.Groq")
     def test_monta_sistema_memorias_historico_e_pergunta(self, mock_groq):
         resposta_groq = MagicMock()
         resposta_groq.choices[0].message.content = "Resposta"

@@ -6,6 +6,7 @@ class MigrationError(RuntimeError):
 
 
 TABLES = ("conversas", "memorias", "configuracoes")
+EPISODIC_TABLES = ("episodios", "episodio_associacoes")
 
 LEGACY_COLUMNS = {
     "conversas": ("id", "pergunta", "resposta"),
@@ -55,6 +56,47 @@ CREATE_STATEMENTS = (
     """,
 )
 
+EPISODIC_CREATE_STATEMENTS = (
+    """
+    CREATE TABLE episodios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id TEXT NOT NULL,
+        resumo TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        importancia INTEGER NOT NULL CHECK(importancia BETWEEN 1 AND 5),
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        ultima_recuperacao_em TEXT,
+        quantidade_recuperacoes INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(owner_id, fingerprint),
+        UNIQUE(owner_id, id)
+    )
+    """,
+    """
+    CREATE TABLE episodio_associacoes (
+        owner_id TEXT NOT NULL,
+        episodio_id INTEGER NOT NULL,
+        tipo TEXT NOT NULL CHECK(tipo IN ('pessoa', 'assunto', 'etiqueta')),
+        valor TEXT NOT NULL,
+        UNIQUE(owner_id, episodio_id, tipo, valor),
+        FOREIGN KEY(owner_id, episodio_id)
+            REFERENCES episodios(owner_id, id) ON DELETE CASCADE
+    )
+    """,
+    "CREATE INDEX idx_episodios_owner_tempo ON episodios(owner_id, criado_em DESC)",
+    "CREATE INDEX idx_associacoes_owner_valor ON episodio_associacoes(owner_id, tipo, valor)",
+    "CREATE INDEX idx_associacoes_episodio ON episodio_associacoes(episodio_id)",
+)
+
+EPISODIC_COLUMNS = {
+    "episodios": (
+        "id", "owner_id", "resumo", "fingerprint", "importancia",
+        "criado_em", "ultima_recuperacao_em", "quantidade_recuperacoes",
+    ),
+    "episodio_associacoes": (
+        "owner_id", "episodio_id", "tipo", "valor",
+    ),
+}
+
 
 def _columns(connection: Any, table: str) -> tuple[str, ...]:
     rows = connection.execute(f"PRAGMA table_info({table})").fetchall()
@@ -89,6 +131,51 @@ def _has_unique_key(
 def _create_schema(connection: Any) -> None:
     for statement in CREATE_STATEMENTS:
         connection.execute(statement)
+
+
+def _create_episodic_schema(connection: Any) -> None:
+    for statement in EPISODIC_CREATE_STATEMENTS:
+        connection.execute(statement)
+
+
+def _ensure_episodic_schema(connection: Any) -> None:
+    schemas = {table: _columns(connection, table) for table in EPISODIC_TABLES}
+    present = {table for table, columns in schemas.items() if columns}
+    if not present:
+        _create_episodic_schema(connection)
+        return
+    if present != set(EPISODIC_TABLES):
+        raise MigrationError("Schema episódico parcial.")
+    if any(schemas[table] != EPISODIC_COLUMNS[table] for table in EPISODIC_TABLES):
+        raise MigrationError("Schema episódico incompatível.")
+    if not _has_unique_key(connection, "episodios", ("owner_id", "fingerprint")):
+        raise MigrationError("Schema inconsistente em episodios.")
+    if not _has_unique_key(
+        connection,
+        "episodio_associacoes",
+        ("owner_id", "episodio_id", "tipo", "valor"),
+    ):
+        raise MigrationError("Schema inconsistente em episodio_associacoes.")
+    episode_indexes = {
+        row["name"]
+        for row in connection.execute("PRAGMA index_list(episodios)").fetchall()
+    }
+    association_indexes = {
+        row["name"]
+        for row in connection.execute(
+            "PRAGMA index_list(episodio_associacoes)"
+        ).fetchall()
+    }
+    if "idx_episodios_owner_tempo" not in episode_indexes or not {
+        "idx_associacoes_owner_valor", "idx_associacoes_episodio"
+    }.issubset(association_indexes):
+        raise MigrationError("Índices episódicos ausentes.")
+    foreign_keys = connection.execute(
+        "PRAGMA foreign_key_list(episodio_associacoes)"
+    ).fetchall()
+    pairs = {(row["from"], row["to"]) for row in foreign_keys}
+    if pairs != {("owner_id", "owner_id"), ("episodio_id", "id")}:
+        raise MigrationError("Integridade episódica incompatível.")
 
 
 def _validate_final_constraints(connection: Any) -> None:
@@ -150,6 +237,7 @@ def migrate(connection: Any, owner_id: str) -> None:
 
     if not present:
         _create_schema(connection)
+        _create_episodic_schema(connection)
         return
     if present != set(TABLES):
         raise MigrationError("Schema parcial: tabelas obrigatórias ausentes.")
@@ -164,8 +252,10 @@ def migrate(connection: Any, owner_id: str) -> None:
     }
     if set(states.values()) == {"legacy"}:
         _migrate_legacy(connection, owner_id)
+        _ensure_episodic_schema(connection)
         return
     if set(states.values()) == {"final"}:
         _validate_final_constraints(connection)
+        _ensure_episodic_schema(connection)
         return
     raise MigrationError("Schema inconsistente ou parcialmente migrado.")

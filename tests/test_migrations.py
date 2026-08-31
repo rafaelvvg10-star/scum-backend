@@ -88,6 +88,21 @@ class MigrationTests(unittest.TestCase):
         database.iniciar_banco("owner-a")
         self.assertEqual(self._columns("memorias"), FINAL_COLUMNS["memorias"])
 
+    def test_migracao_aditiva_preserva_schema_checkpoint_2(self):
+        database.iniciar_banco("owner-a")
+        with database.conectar() as connection:
+            connection.execute("DROP TABLE episodio_associacoes")
+            connection.execute("DROP TABLE episodios")
+            connection.execute(
+                "INSERT INTO memorias (owner_id, categoria, chave, valor) VALUES (?, ?, ?, ?)",
+                ("owner-a", "fato", "nome", "Ada"),
+            )
+        database.iniciar_banco("owner-a")
+        with database.conectar() as connection:
+            value = connection.execute("SELECT valor FROM memorias").fetchone()[0]
+        self.assertEqual(value, "Ada")
+        self.assertTrue(self._columns("episodios"))
+
     def test_schema_parcial_falha_e_faz_rollback(self):
         with database.conectar() as connection:
             connection.execute(
@@ -97,6 +112,27 @@ class MigrationTests(unittest.TestCase):
             database.iniciar_banco("owner-a")
         self.assertEqual(self._columns("conversas"), ("id", "pergunta", "resposta"))
         self.assertEqual(self._columns("memorias"), ())
+
+    def test_schema_episodico_parcial_falha_sem_destruir_dados(self):
+        database.iniciar_banco("owner-a")
+        with database.conectar() as connection:
+            connection.execute("DROP TABLE episodio_associacoes")
+            connection.execute(
+                "INSERT INTO memorias (owner_id, categoria, chave, valor) VALUES (?, ?, ?, ?)",
+                ("owner-a", "fato", "nome", "Ada"),
+            )
+        with self.assertRaises(MigrationError):
+            database.iniciar_banco("owner-a")
+        with database.conectar() as connection:
+            value = connection.execute("SELECT valor FROM memorias").fetchone()[0]
+        self.assertEqual(value, "Ada")
+
+    def test_schema_episodico_sem_indice_falha_claramente(self):
+        database.iniciar_banco("owner-a")
+        with database.conectar() as connection:
+            connection.execute("DROP INDEX idx_episodios_owner_tempo")
+        with self.assertRaises(MigrationError):
+            database.iniciar_banco("owner-a")
 
     def test_falha_durante_recriacao_reverte_renomes(self):
         self._legacy_schema()
@@ -111,3 +147,12 @@ class MigrationTests(unittest.TestCase):
                 "PRAGMA table_info(legacy_conversas)"
             ).fetchall()
         self.assertEqual(legacy, [])
+
+    def test_falha_na_criacao_episodica_reverte_migracao_inteira(self):
+        with patch(
+            "app.migrations._create_episodic_schema",
+            side_effect=RuntimeError("falha episódica"),
+        ), self.assertRaisesRegex(RuntimeError, "falha episódica"):
+            database.iniciar_banco("owner-a")
+        self.assertEqual(self._columns("conversas"), ())
+        self.assertEqual(self._columns("episodios"), ())
