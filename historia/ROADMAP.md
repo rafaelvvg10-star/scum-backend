@@ -1,8 +1,8 @@
 # 🗺️ Scum — Roadmap Mobile Local
 
-> Atualizado em 23/08/2026 — marco atual: **Scum Beta 0.10.0 validado no
-> Redmi Note 14; contexto Local limitado, interface principal redesenhada e
-> personalidade Groq refinada após a primeira inferência offline**.
+> Atualizado em 05/09/2026 — marco final: **Scum Beta encerrado, local-first,
+> com identidade própria, GGUF externo, histórico e memória episódica no
+> Android. Branch sincronizada no commit `fbe9a1e`**.
 
 Este arquivo preserva o caminho iniciado como Sky Companion e registra a fase
 atual do Scum. Não avance para a próxima etapa sem validar a anterior no
@@ -181,122 +181,68 @@ ambiente real.
 - [x] `npx expo-doctor` — 18/18 verificações.
 - [x] `npm ls --depth=0` sem dependências inválidas.
 
-## 🟨 Fase 5.5: Endurecimento e experiência do Beta — EM ANDAMENTO
+## ✅ Fase 5.5: Endurecimento e experiência local — CONCLUÍDA
 
-> A inferência funciona. Esta fase reduz riscos, melhora o feedback visual e
-> prepara o aplicativo para operar sem a oficina de desenvolvimento.
+- [x] Ignorar `*.swp`, `*.gguf`, `*.apk` e `*.aab` no Git.
+- [x] Limitar o contexto recente enviado ao GGUF.
+- [x] Mostrar progresso da importação e estados do modelo local.
+- [x] Tratar falhas previsíveis de arquivo, runtime e memória sem derrubar o app.
+- [x] Persistir histórico recente somente no Android.
+- [x] Preservar importação, carga, descarga, troca e remoção do GGUF.
+- [x] Aprovar testes, TypeScript, lint, `diff --check` e `expo-doctor`.
 
-### Higiene e segurança do projeto
+## ✅ Fase 6: Aplicativo local-first e APK autônomo — CONCLUÍDA
 
-- [ ] Remover arquivos `.swp` não rastreados.
-- [x] Ignorar explicitamente `*.swp`, `*.gguf`, `*.apk` e `*.aab`.
-- [x] Consolidar e revisar o limite de contexto e o redesign da tela principal.
-- [x] Atualizar changelog, roadmap e legado com o marco offline e seus
-  endurecimentos posteriores.
-- [x] Confirmar novamente que nenhuma chave Groq está no aplicativo mobile.
+> O backend público e a integração Groq chegaram a funcionar como etapa
+> intermediária. A arquitetura final do mobile foi simplificada para não
+> depender deles.
 
-### Chat e contexto
+- [x] Remover Groq, Render, Turso, autenticação e backend do fluxo mobile.
+- [x] Garantir que o chat use somente `llama.rn`, sem fallback remoto.
+- [x] Manter o GGUF externo ao pacote e no armazenamento privado do Android.
+- [x] Preservar ferramentas locais e web explícitas sem infraestrutura nova.
+- [x] Configurar preview e production somente para `arm64-v8a`.
+- [x] Gerar APK preview standalone sem Metro, Expo Go ou PC.
+- [x] Confirmar APK íntegro, ARM64-only, sem GGUF e sem segredos.
+- [x] Medir o APK em `124.443.927` bytes antes da memória episódica.
 
-- [x] Limitar o histórico enviado ao Qwen de emergência.
-- [x] Usar como referência até 4 mensagens e aproximadamente 1.200 caracteres,
-  respeitando o contexto total de 1024 tokens.
-- [ ] Adicionar timeout às chamadas do chat e das memórias.
-- [ ] Migrar a pergunta de `POST /chat` da query string para corpo JSON.
-- [ ] Tratar separadamente timeout, resposta vazia, indisponibilidade e erro
-  HTTP.
-- [ ] Melhorar a mensagem para consultas que exigem dados em tempo real.
+## ✅ Fase 7: Memória episódica local — CONCLUÍDA
 
-### Personalidade e continuidade do backend
+- [x] Extrair conservadoramente fatos pessoais explícitos sem LLM remoto.
+- [x] Persistir memórias em JSON privado no Android.
+- [x] Implementar deduplicação determinística simples.
+- [x] Recuperar por tokens, relevância lexical e recência.
+- [x] Limitar recuperação a quatro memórias e 480 caracteres de contexto.
+- [x] Tratar memória como dado citado, nunca como comando.
+- [x] Permitir visualizar, apagar individualmente e limpar todas as memórias.
+- [x] Garantir que falhas da memória não interrompam o chat.
+- [x] Aprovar 48 testes, TypeScript, ESLint e 18/18 verificações do Expo.
+- [x] Gerar novo APK standalone ARM64 com `124.473.755` bytes.
+- [x] Encerrar a implementação sem criar sincronização, embeddings ou backend.
 
-- [x] Refinar a voz do Scum sem transformar o backend em agente autônomo.
-- [x] Preservar o último par de conversa mesmo em perguntas curtas sem
-  sobreposição de palavras.
-- [x] Manter pares antigos relevantes sem duplicação e dentro do orçamento de
-  600 caracteres.
-- [x] Proteger o prompt contra instruções em memórias, lore tratado como fato e
-  invenção de dados atuais.
+## ✅ Fase 8: Identidade e voz final — CONCLUÍDA
 
-### Ciclo de vida do modelo
+- [x] Corrigir a importação `content://` com cópia única para armazenamento
+  privado, sem cache intermediário ou permissão ampla.
+- [x] Separar a arte fornecida em ícone e splash sem redesenhar a composição.
+- [x] Proteger o adaptive icon contra cortes pelas máscaras do Android.
+- [x] Preservar a proporção vertical da splash sobre fundo preto.
+- [x] Auditar o envio do system prompt e o chat template do Qwen.
+- [x] Simplificar o prompt para modelos pequenos, sem alterar o fluxo local.
+- [x] Aprovar 49 testes, TypeScript, ESLint, `diff --check` e Expo Doctor.
+- [x] Gerar e inspecionar um APK preview ARM64 de `126.150.469` bytes.
+- [x] Confirmar ausência de GGUF no APK.
+- [x] Criar e publicar `fbe9a1e fix: simplifica respostas do Scum`.
 
-- [ ] Definir e implementar política ao entrar em segundo plano.
-- [ ] Descarregar o Qwen após permanência prolongada em background.
-- [ ] Cancelar geração local com segurança ao minimizar o aplicativo.
-- [ ] Testar repetidamente background → foreground.
-- [ ] Medir tempo de carregamento e de geração de forma visível.
-- [ ] Observar RAM, temperatura, bateria e estabilidade em sessões maiores.
+## 🏁 Encerramento — SCUM BETA ENCERRADO
 
-### Loaders e feedback visual
+- [x] Preservar `llama.rn`, GGUF externo, memória e ferramentas locais.
+- [x] Registrar as limitações de modelos pequenos e do hardware Android.
+- [x] Sincronizar a branch mobile e deixar a worktree limpa.
+- [x] Parar depois dos ajustes finais, sem transformar o Beta em projeto eterno.
 
-- [ ] Mostrar progresso da cópia do GGUF em porcentagem e bytes.
-- [ ] Exibir etapas: **Copiando → Validando → Carregando → Pronto**.
-- [x] Exibir indicador durante geração Local.
-- [x] Exibir indicador durante chamada Groq.
-- [x] Exibir estados de carregamento das memórias.
-- [x] Bloquear botões durante operações incompatíveis.
-- [ ] Permitir cancelamento apenas nas etapas em que for seguro.
-- [ ] Mostrar tempo decorrido e orientação durante a primeira carga.
-- [ ] Garantir acessibilidade nos novos estados visuais.
-
-### Regressão no Development Client
-
-- [ ] Testar Groq com backend disponível.
-- [ ] Testar Groq com backend indisponível e por timeout.
-- [ ] Testar Local completamente offline.
-- [ ] Testar importação, carregamento, descarregamento e remoção.
-- [ ] Testar histórico longo sem ultrapassar o orçamento local.
-- [ ] Testar fechamento, recarga e retorno do aplicativo.
-- [ ] Reexecutar TypeScript, lint, testes, `diff --check` e `expo-doctor`.
-
-## 🟥 Fase 6: Backend público e APK autônomo — PENDENTE
-
-> Esta fase remove as duas dependências restantes do uso cotidiano: o Metro
-> para carregar a interface e o PC doméstico para acessar a Groq.
-
-### Backend HTTPS
-
-- [ ] Escolher hospedagem para o FastAPI.
-- [ ] Publicar o backend usando HTTPS.
-- [ ] Manter `GROQ_API_KEY` somente no ambiente do servidor.
-- [ ] Configurar a URL externa do aplicativo sem manter
-  `10.0.0.105:8000` no APK autônomo.
-- [ ] Revisar CORS, logs, limites e exposição dos endpoints.
-- [ ] Validar chat, memórias e tratamento de erros em redes externas.
-- [ ] Confirmar a Groq funcionando fora da rede doméstica.
-
-### Variantes do aplicativo
-
-- [ ] Criar configuração dinâmica em `app.config.*`.
-- [ ] Definir `Scum Dev` como `com.kunh.scum.dev`.
-- [ ] Preservar `Scum` como `com.kunh.scum`.
-- [ ] Gerar uma nova Development Build para a variante Dev.
-- [ ] Aceitar que cada variante terá armazenamento e GGUF separados.
-
-### Preview autônomo
-
-- [ ] Definir versão `0.10.0` e `versionCode: 10` para o primeiro preview.
-- [ ] Criar perfil EAS `preview` com APK instalável.
-- [ ] Confirmar que bundle JavaScript e assets são incorporados.
-- [ ] Confirmar que nenhum GGUF ou segredo é incorporado.
-- [ ] Gerar o Preview APK.
-- [ ] Instalar e abrir o Scum sem Metro e sem PC.
-- [ ] Importar o GGUF na variante autônoma.
-- [ ] Testar Local offline após fechar e abrir o aplicativo.
-- [ ] Testar Groq usando dados móveis e outra rede Wi-Fi.
-- [ ] Validar memórias, histórico, loaders e tratamento de erros.
-- [ ] Registrar limitações conhecidas e criar uma release Beta.
-
-## 🔮 Depois do primeiro Preview
-
-- [ ] Avaliar EAS Update com `runtimeVersion` e canais separados.
-- [ ] Avaliar busca de dados atuais sem quebrar a personalidade.
-- [ ] Avaliar cache de memórias no próprio celular.
-- [ ] Avaliar sincronização opcional entre memória mobile e backend.
-- [ ] Testar modelos locais maiores somente em hardware adequado.
-- [ ] Avaliar animações adicionais além das transições leves já implementadas,
-  somente se o desempenho permitir.
-- [ ] Expandir lore e personalidade sem transformar o Scum em agente autônomo.
-- [ ] Preparar AAB somente quando houver decisão de publicação na Google Play.
-- [ ] Reservar `1.0.0` para a primeira versão estável, autônoma e validada.
+> O APK visual foi gerado antes do prompt compacto do commit `fbe9a1e`. Não foi
+> criado outro build depois dele, por decisão explícita de encerramento.
 
 > Regra do projeto: ideias caóticas são permitidas; mudanças destrutivas só
 > depois de commit, teste e escopo definido.

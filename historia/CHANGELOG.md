@@ -12,6 +12,107 @@ passam a usar o nome **Scum**.
 > `0.x`. A versão `1.0.0` fica reservada para a primeira versão estável e
 > autônoma, validada fora do ambiente de desenvolvimento.
 
+## [Não lançado] - 2026-09-05 - Identidade final e encerramento do Scum Beta
+
+### Importação GGUF no Android
+
+- Corrigido o seletor para receber `content://` sem solicitar permissões amplas
+  de armazenamento.
+- Removida a cópia intermediária em cache.
+- O GGUF passou a ser copiado uma única vez, diretamente da URI escolhida para
+  o armazenamento privado persistente do Scum.
+- Mantidas validação de integridade, persistência do caminho, troca de modelo e
+  tratamento de cancelamento ou falha sem crash.
+- Commit mobile: `76b3e9c` — `fix: corrige importacao GGUF no Android`.
+
+### Identidade visual
+
+- A arte do robô e da fogueira passou a ser o ícone principal do aplicativo.
+- Criado foreground centralizado para o adaptive icon, com margem segura para
+  máscaras circulares e arredondadas sobre fundo preto.
+- A composição vertical da cidade passou a ser usada na splash com proporção
+  preservada, modo `contain` e fundo preto.
+- Preview standalone ARM64 gerado e validado sem GGUF embutido.
+- APK: `126.150.469` bytes (`120,3 MiB`).
+- Commit mobile: `e9d707e` —
+  `feat: finaliza identidade visual e personalidade do Scum`.
+
+### Personalidade local
+
+- Auditado o caminho completo do system prompt até o chat template do GGUF.
+- Confirmado que o prompt é enviado em todas as gerações locais como primeira
+  mensagem com role `system`.
+- Identificado que instruções negativas e respostas antigas no histórico podem
+  reforçar bordões de assistente em modelos Qwen pequenos.
+- O prompt final foi reduzido a regras curtas de idioma, brevidade, resposta
+  direta, honestidade e uso de memórias relevantes.
+- Commit mobile: `fbe9a1e` — `fix: simplifica respostas do Scum`.
+- Por decisão de encerramento, não foi gerado outro APK depois desse último
+  ajuste textual.
+
+### Validação e encerramento
+
+- Mobile: **49/49 testes aprovados**.
+- TypeScript, ESLint, `git diff --check` e `expo-doctor` — **OK**.
+- APK confirmado como íntegro, exclusivo para `arm64-v8a` e sem arquivo GGUF.
+- Branch mobile sincronizada, push concluído e worktree limpa.
+- Scum Beta encerrado sem novas features, refatorações ou mudanças de
+  arquitetura.
+
+---
+
+## [Não lançado] - 2026-09-03 - Scum local-first e memória episódica no Android
+
+### Aplicativo autônomo
+
+- O mobile deixou de depender de Groq, Render, Turso, backend, Metro, Expo Go
+  ou PC para conversar.
+- O fluxo de chat passou a usar exclusivamente `llama.rn`, sem fallback
+  silencioso para serviços remotos.
+- A importação aceita qualquer arquivo `.gguf`, cria uma cópia persistente no
+  armazenamento privado do Android e permite carregar, descarregar, trocar ou
+  remover o modelo.
+- Nenhum GGUF é distribuído dentro do aplicativo.
+- O histórico recente passou a ser persistido localmente em JSON.
+- Foram preservadas ferramentas determinísticas locais e consultas web
+  explícitas, sem transformar o aplicativo em agente ou adicionar servidor.
+
+### Memória episódica local
+
+- Adicionada extração conservadora de fatos pessoais explícitos, sem outro LLM,
+  embeddings ou API externa.
+- As memórias são armazenadas em `episodic-memories.json` no diretório privado
+  do aplicativo.
+- A recuperação usa tokens normalizados, correspondência lexical, pequeno
+  bônus de recência e limite de quatro resultados.
+- O contexto episódico é limitado a 480 caracteres e apresentado ao GGUF como
+  dado citado, nunca como instrução.
+- Chaves determinísticas atualizam duplicatas óbvias em vez de acumular cópias.
+- A tela **Memórias locais** permite visualizar, apagar uma memória ou limpar
+  todas.
+- Falhas de leitura, gravação ou recuperação não impedem o chat local.
+
+### Build e validações
+
+- Preview standalone gerado pelo EAS somente para `arm64-v8a`.
+- APK final da memória episódica: `124.473.755` bytes (`118,7 MiB`).
+- Confirmadas integridade do APK, ausência de GGUF e ausência de marcadores de
+  Groq, Render, Bearer ou tokens no bundle.
+- Mobile: **48/48 testes aprovados**.
+- Mobile: TypeScript, ESLint sem cache e `git diff --check` — **OK**.
+- `expo-doctor`: **18/18 verificações aprovadas**.
+- Commit mobile: `9571266` — `feat: adiciona memoria episodica local`.
+
+### Limitação restante
+
+- O APK e o ciclo completo da memória episódica ainda precisam de validação
+  física no Android: instalar, salvar um fato, fechar/reabrir, recuperar o fato
+  e testar as exclusões.
+- Compatibilidade e desempenho continuam dependendo do GGUF escolhido, da
+  versão do `llama.rn` e da memória disponível no aparelho.
+
+---
+
 ## [Não lançado] - 2026-08-23 - Contexto, personalidade e interface essencial
 
 ### Objetivo

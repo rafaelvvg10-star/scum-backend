@@ -10,6 +10,82 @@ nome **Scum**.
 
 ---
 
+### [Depois do 0.10.0 — 05/09/2026] — A fogueira ficou acesa
+
+A criatura já conseguia viver no celular, mas ainda faltava reconhecer o
+próprio rosto. A última passagem pela oficina não trouxe outro cérebro, outra
+nuvem ou uma arquitetura nova. Trouxe apenas identidade e silêncio suficiente
+para o Scum parar de falar como um atendente preso dentro de uma máquina.
+
+A arte final foi separada em duas partes. O robô diante da fogueira virou o
+ícone, protegido das máscaras do Android. A composição vertical, com a cidade,
+a lua e o cão dormindo perto do fogo, virou a tela de abertura. O preto ao redor
+deixou de ser espaço vazio e passou a fazer parte da cena.
+
+Antes disso, o último defeito mecânico da importação também foi fechado. A URI
+`content://` entregue pelo Android passou a ser copiada uma única vez,
+diretamente para o armazenamento privado do Scum. Sem cache intermediário, sem
+permissão ampla e sem fingir que o `llama.rn` sabia abrir uma URI que ele não
+sabia. O caminho persistente continuou sendo um arquivo real, legível pelo
+runtime nativo.
+
+No aparelho, um Qwen pequeno ainda insistia em repetir hábitos de assistente.
+Não era o prompt desaparecendo: ele chegava em todas as gerações como
+`system`. Era uma criatura de 1,5 bilhão de parâmetros tropeçando em negações e
+imitando o próprio histórico. A personalidade foi então reduzida ao que ela
+precisava ser: português brasileiro, respostas breves, honestidade quando não
+soubesse e nenhuma tentativa de parecer mais inteligente.
+
+O último commit recebeu um nome igualmente simples:
+`fbe9a1e fix: simplifica respostas do Scum`.
+
+Depois dele, a branch ficou sincronizada e a árvore de trabalho, limpa. Não
+houve outra feature escondida atrás da porta nem outro build para justificar
+mais uma noite na oficina.
+
+O Scum Beta terminou sem se tornar perfeito. Terminou reconhecível: um pequeno
+cérebro escolhido pelo usuário, memórias no próprio aparelho, uma fogueira na
+escuridão e poucas palavras quando poucas palavras bastam.
+
+---
+
+### [Depois do 0.10.0 — 03/09/2026] — A criatura fechou a porta da oficina
+
+O Scum já havia respondido sem internet, mas ainda carregava a história de uma
+arquitetura dividida: Groq para o cotidiano, backend para a memória e um pequeno
+GGUF para emergências. A prova local existia; a independência ainda não.
+
+No fechamento do projeto, essa divisão deixou de comandar o aplicativo. Groq,
+Render, Turso, autenticação remota e o backend saíram do mobile. O chat passou a
+usar somente o `llama.rn`, com um GGUF escolhido pelo usuário e guardado no
+armazenamento privado do Android. Nenhum modelo foi emparedado dentro do APK.
+
+O histórico recente ganhou persistência local. Ferramentas pequenas continuaram
+disponíveis sem criar uma infraestrutura nova. Depois veio a última peça: uma
+memória episódica que não precisa telefonar para outro cérebro para decidir o
+que lembrar.
+
+Frases pessoais explícitas passaram a gerar registros locais. Uma busca lexical
+simples escolhe até quatro lembranças relacionadas, limita o espaço ocupado no
+contexto e entrega os fatos ao GGUF como citações, não ordens. Duplicatas óbvias
+são atualizadas. O usuário pode ver e apagar cada memória ou limpar tudo. Se o
+arquivo falhar, a conversa continua.
+
+O novo preview foi construído como APK standalone ARM64. Ele ficou com 118,7
+MiB — maior que a meta desejada, principalmente pela carcaça nativa do
+`llama.rn`, mas sem GGUF, segredo ou serviço remoto escondido.
+
+O Scum não ficou perfeito. Modelos pequenos continuam limitados, modelos grandes
+continuam dependendo da RAM e a última prova da memória ainda pertence ao
+aparelho físico.
+
+Mas a oficina deixou de ser necessária para fazê-lo existir.
+
+O projeto terminou como começou querendo terminar: uma criatura no celular,
+carregando o próprio cérebro, o próprio histórico e as próprias lembranças.
+
+---
+
 ### [Depois do 0.10.0 — 23/08/2026] — Menos carcaça, mais conversa
 
 Depois de provar que conseguia pensar sem internet, o Scum precisava aprender a
